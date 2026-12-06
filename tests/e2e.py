@@ -559,6 +559,24 @@ class T(unittest.TestCase):
         self.close_wins()
         self.wait(lambda: D.find_element(By.ID, "map").is_displayed())
 
+    def test_12d_a_finger_drags_the_pocket_onto_a_full_board(self):
+        # a phone finger, not a mouse: the browser must not take the drag as a page pan (it did, and nothing happened)
+        self.slide_game({i: (i // 7 + i % 7) % 2 + 1 for i in (16, 17, 18, 23, 24, 25, 30, 31, 32)})
+        self.put(slide__pocket="mutation")
+        self.start_slide()
+        D.execute_cdp_cmd("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 1})
+        try:
+            p, c = D.find_element(By.ID, "pocketSlot").rect, self.cell(24).rect
+            x0, y0, x1, y1 = p["x"] + p["width"] / 2, p["y"] + p["height"] / 2, c["x"] + c["width"] / 2, c["y"] + c["height"] / 2
+            t = lambda kind, x, y: D.execute_cdp_cmd("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [] if kind == "touchEnd" else [{"x": x, "y": y}]})
+            t("touchStart", x0, y0)
+            for k in range(1, 13): t("touchMove", x0 + (x1 - x0) * k / 12, y0 + (y1 - y0) * k / 12); time.sleep(0.02)
+            t("touchEnd", x1, y1)
+            self.wait(lambda: self.save()["slide"]["pocket"] is None)               # the mutation was used: 24 grew and merged
+        finally:
+            D.execute_cdp_cmd("Emulation.setTouchEmulationEnabled", {"enabled": False})
+        self.drain(lambda: not self.win())
+
     def test_13_switching_modes_keeps_both_games(self):
         self.slide_game({18: 1, 30: 1, 31: 1})
         self.drag(18, 0, 90)

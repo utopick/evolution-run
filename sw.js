@@ -1,6 +1,6 @@
 /* Evolution Run service worker: HTML, scripts and JSON come from the network first (so updates
  * arrive), everything else comes from the cache first. After the first visit the game works offline. */
-const CACHE = 'evorun-v8';
+const CACHE = 'evorun-v9';
 const CORE = ['./', 'index.html', 'core.js', 'texts.js', 'app.js', 'manifest.webmanifest', 'assets/manifest.json',
   'fonts/Fredoka.ttf', 'fonts/Nunito.ttf', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
