@@ -281,6 +281,23 @@ class T(unittest.TestCase):
         self.assertIn("Nebula Isle", D.find_element(By.CSS_SELECTOR, ".win .head").get_attribute("textContent"))
         self.shot("09b-habitat-35")
 
+    def clearings_centred(self):
+        # every plot has a clearing drawn under it, centred on the plot, with the habitat and the + inside it, and no two clearings overlap
+        r = D.execute_script("""return [...document.querySelectorAll('.spot')].map(s => { const q = e => { const r = (e || s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+            return [q(s), q(s.querySelector('.clear')), q(s.querySelector('img.hab')), q(s.querySelector('.plus'))]; })""")
+        self.assertEqual(len(r), 35)
+        for i, (sp, cl, hb, pl) in enumerate(r):
+            self.assertAlmostEqual((sp[0] + sp[2]) / 2, (cl[0] + cl[2]) / 2, delta=1.5)
+            self.assertAlmostEqual((sp[1] + sp[3]) / 2, (cl[1] + cl[3]) / 2, delta=1.5)
+            self.assertAlmostEqual((pl[0] + pl[2]) / 2, (cl[0] + cl[2]) / 2, delta=1.5)
+            self.assertAlmostEqual((pl[1] + pl[3]) / 2, (cl[1] + cl[3]) / 2, delta=1.5)
+            self.assertTrue(hb[0] >= cl[0] and hb[2] <= cl[2], "habitat %d is wider than its clearing" % (i + 1))
+            self.assertTrue(pl[0] >= cl[0] and pl[2] <= cl[2] and pl[1] >= cl[1] and pl[3] <= cl[3], "+ %d does not fit its clearing" % (i + 1))
+        for i in range(35):
+            for j in range(i + 1, 35):
+                a, b = r[i][1], r[j][1]
+                self.assertFalse(a[0] < b[2] - 0.5 and b[0] < a[2] - 0.5 and a[1] < b[3] - 0.5 and b[1] < a[3] - 0.5, "clearings %d and %d overlap" % (i + 1, j + 1))
+
     def map_zoom_checks(self, shot):
         self.put(maxLevel=35, over=True)
         D.find_element(By.ID, "mMap").click()
@@ -291,6 +308,7 @@ class T(unittest.TestCase):
         self.assertGreater(D.find_element(By.ID, "mapInner").rect["width"], vw * 1.4)
         self.assertTrue(self.on_screen(D.find_element(By.CSS_SELECTOR, '.spot[data-id="35"]')))   # nothing grown: the newest creature
         self.shot(shot + "-map-close")
+        self.clearings_centred()
         # close view: no two habitat pictures overlap
         rects = D.execute_script("return [...document.querySelectorAll('.spot img.hab')].map(i => { const r = i.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })")
         self.assertEqual(len(rects), 35)
@@ -303,6 +321,7 @@ class T(unittest.TestCase):
         self.map_ready("overview")
         self.assertTrue(all(self.on_screen(sp) for sp in D.find_elements(By.CSS_SELECTOR, ".spot")))
         self.shot(shot + "-map-overview")
+        self.clearings_centred()
         # a tap on a plot zooms into it
         D.find_element(By.CSS_SELECTOR, '.spot[data-id="12"]').click()
         self.map_ready("close")

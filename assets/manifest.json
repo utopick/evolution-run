@@ -19,6 +19,7 @@
   "sfx-unlock",
   "sfx-window"
  ],
+ "clearings": true,
  "images": {
   "board/cell": {
    "bytes": 14818,
@@ -153,9 +154,8 @@
    "w": 256
   },
   "creatures/04": {
-   "bytes": 7332,
+   "bytes": 16094,
    "h": 256,
-   "placeholder": true,
    "src": "assets/img/creatures/04.webp",
    "w": 256
   },
@@ -196,9 +196,8 @@
    "w": 256
   },
   "creatures/11": {
-   "bytes": 7444,
+   "bytes": 11536,
    "h": 256,
-   "placeholder": true,
    "src": "assets/img/creatures/11.webp",
    "w": 256
   },
@@ -245,9 +244,8 @@
    "w": 256
   },
   "creatures/19": {
-   "bytes": 7878,
+   "bytes": 14648,
    "h": 256,
-   "placeholder": true,
    "src": "assets/img/creatures/19.webp",
    "w": 256
   },
@@ -306,9 +304,8 @@
    "w": 256
   },
   "creatures/29": {
-   "bytes": 8268,
+   "bytes": 17220,
    "h": 256,
-   "placeholder": true,
    "src": "assets/img/creatures/29.webp",
    "w": 256
   },
@@ -325,9 +322,8 @@
    "w": 256
   },
   "creatures/32": {
-   "bytes": 8314,
+   "bytes": 23788,
    "h": 256,
-   "placeholder": true,
    "src": "assets/img/creatures/32.webp",
    "w": 256
   },
@@ -338,16 +334,14 @@
    "w": 256
   },
   "creatures/34": {
-   "bytes": 8014,
+   "bytes": 19518,
    "h": 256,
-   "placeholder": true,
    "src": "assets/img/creatures/34.webp",
    "w": 256
   },
   "creatures/35": {
-   "bytes": 8494,
+   "bytes": 25616,
    "h": 256,
-   "placeholder": true,
    "src": "assets/img/creatures/35.webp",
    "w": 256
   },
@@ -394,9 +388,8 @@
    "w": 320
   },
   "habitats/04": {
-   "bytes": 7028,
+   "bytes": 23968,
    "h": 320,
-   "placeholder": true,
    "src": "assets/img/habitats/04.webp",
    "w": 320
   },
@@ -437,9 +430,8 @@
    "w": 320
   },
   "habitats/11": {
-   "bytes": 7288,
+   "bytes": 21402,
    "h": 320,
-   "placeholder": true,
    "src": "assets/img/habitats/11.webp",
    "w": 320
   },
@@ -486,9 +478,8 @@
    "w": 320
   },
   "habitats/19": {
-   "bytes": 7568,
+   "bytes": 26008,
    "h": 320,
-   "placeholder": true,
    "src": "assets/img/habitats/19.webp",
    "w": 320
   },
@@ -547,9 +538,8 @@
    "w": 320
   },
   "habitats/29": {
-   "bytes": 8036,
+   "bytes": 23846,
    "h": 320,
-   "placeholder": true,
    "src": "assets/img/habitats/29.webp",
    "w": 320
   },
@@ -566,9 +556,8 @@
    "w": 320
   },
   "habitats/32": {
-   "bytes": 8174,
+   "bytes": 24658,
    "h": 320,
-   "placeholder": true,
    "src": "assets/img/habitats/32.webp",
    "w": 320
   },
@@ -579,16 +568,14 @@
    "w": 320
   },
   "habitats/34": {
-   "bytes": 7890,
+   "bytes": 21194,
    "h": 320,
-   "placeholder": true,
    "src": "assets/img/habitats/34.webp",
    "w": 320
   },
   "habitats/35": {
-   "bytes": 8154,
+   "bytes": 25766,
    "h": 320,
-   "placeholder": true,
    "src": "assets/img/habitats/35.webp",
    "w": 320
   },
@@ -623,7 +610,7 @@
    "w": 512
   },
   "map/panorama": {
-   "bytes": 561370,
+   "bytes": 545362,
    "h": 1024,
    "src": "assets/img/map/panorama.webp",
    "w": 3072

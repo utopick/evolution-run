@@ -138,11 +138,16 @@ h1, h2, h3, .fred { font-family: Fredoka, Nunito, sans-serif; font-weight: 600; 
 .mapinner { position: relative; }
 .mapinner > img.pano { position: absolute; inset: 0; width: 100%; height: 100%; }
 .spot { position: absolute; width: 3.1%; aspect-ratio: 1.5; transform: translate(-50%, -50%); z-index: 3; }
-/* 80% of the plot is 76 map units, a little less than the closest two plots (79), so habitats never touch */
-.spot > img.hab { position: absolute; width: 80%; left: 10%; bottom: -26%; display: block; }
+/* The clearing is drawn under every plot like the ones once painted on the panorama: a dark-brown ring on lighter sand,
+   80% of the plot wide (76 map units, a little less than the closest two plots, 79, so clearings and habitats never touch). */
+.spot > .clear { position: absolute; left: 10%; width: 80%; top: 50%; aspect-ratio: 1.5; transform: translateY(-50%); pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 100'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='.6' stop-color='%23fdd488'/%3E%3Cstop offset='1' stop-color='%23f3c277'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cellipse cx='75' cy='50' rx='71' ry='46' fill='url(%23g)' stroke='%237a3f14' stroke-width='5'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.noclear > .spot > .clear { display: none; }
+/* the habitat's base (about 55% down the picture) sits in the middle of the clearing, with a margin all round */
+.spot > img.hab { position: absolute; width: 70%; left: 15%; bottom: 2%; display: block; }
 .spot.ghost-hab > img.hab { opacity: .38; filter: grayscale(.7); }
-.spot .plus { position: absolute; left: 50%; top: 50%; width: 62%; transform: translate(-50%, -50%); }
-.spot .plus img { width: 100%; }
+.spot .plus { position: absolute; left: 50%; top: 50%; width: 50%; transform: translate(-50%, -50%); }
+.spot .plus img { width: 100%; display: block; }
 .spot .clk { position: absolute; left: 50%; top: -75%; transform: translateX(-50%) scale(var(--bs, 1)); transform-origin: 50% 100%; display: flex; align-items: center; gap: 2px; background: rgba(255,246,223,.92); border-radius: 14px; padding: 2px 8px 2px 2px; font: 600 14px Fredoka; border: 2px solid #5a3b1c; white-space: nowrap; }
 .spot .clk img { width: 22px; height: 22px; }
 @keyframes bob { 50% { margin-top: -5px; } }

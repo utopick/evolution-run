@@ -150,6 +150,7 @@
     if (b && !b.classList.contains('cell') && !b.classList.contains('spot')) Snd.sfx('sfx-button');
   });
   fetch('assets/manifest.json').then(function (r) { return r.json(); }).then(function (m) {
+    if (m.clearings === false) $('#spots').classList.add('noclear'); // the panorama paints its own clearings
     if (Array.isArray(m.audio)) Snd.setNames(m.audio.filter(function (n) { return /^[a-z0-9-]+$/.test(n); }));
   }).catch(function () { /* no manifest, no sound */ });
 
@@ -453,6 +454,7 @@
   POS.forEach(function (p, k) {
     var id = k + 1;
     var el = h('button', { class: 'spot', 'data-id': id, title: '', style: 'left:' + p[0] / PW * 100 + '%;top:' + p[1] / PH * 100 + '%', onclick: function () { tapSpot(id); } },
+      h('span', { class: 'clear' }),
       h('img', { class: 'hab', alt: '', src: IMG('habitats/' + pad(id)) }),
       h('span', { class: 'plus' }, h('img', { src: IMG('ui/btn-plus'), alt: '' })),
       h('span', { class: 'clk' }, h('img', { src: IMG('ui/icon-clock'), alt: '' }), h('span', { class: 't' })),
