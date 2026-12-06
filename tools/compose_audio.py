@@ -380,16 +380,18 @@ def results():
 
 
 def new_era():
-    """'You evolved!': a rising run, a trumpet fanfare and a sparkle, 5 s."""
+    """'You evolved!': a rising run, a bright vibes and flute call and a sparkle, 5 s. No brass: the game ducks the
+    music under it, but a held trumpet still sounded harsh against the song."""
     run = ' '.join(f'{n}/.25' for n in 'C5 D5 E5 F5 G5 A5 B5 C6'.split())
     ev = mel('marimba', run, .7) + mel('flute', run, .6) + mel('glock', run.replace('5', '6').replace('C6/.25', 'C7/.25'), .45)
-    ev += mel('trumpet', 'G5/.5 C6/.5 E6/3', .85, 2) + mel('brassstab', 'C5+E5+G5/.5', .8, 2) + mel('brassstab', 'C5+E5+G5/.5', .7, 2.5)
-    ev += shift(pad(prog('C:6', 6), 'strings', 59, 3, .5, 0), 2) + mel('horn', 'C3+G3/5', .6, 2)
+    ev += mel('flute', 'G5/.5 C6/.5 E6/3', .8, 2) + mel('vibes', 'G5/.5 C6/.5 E6/3', .6, 2)
+    ev += mel('marimba', 'C5+E5+G5/.5', .6, 2) + mel('marimba', 'C5+E5+G5/.5', .5, 2.5)
+    ev += shift(pad(prog('C:6', 6), 'strings', 59, 3, .5, 0), 2)
     ev += mel('upright', 'C2/2', .8, 2) + mel('glock', 'G6/.125 C7/.125 E7/.125 G7/.125 C8/1', .5, 4.5)
     ev += mel('bells', 'C6/2', .4, 4.5) + mel('triangle', '1/1', .55, 4.5) + mel('tambourine', '1/1', .5, 2)
     return dict(bpm=120, beats=10, loop=False, dur=5.0, events=ev, t60=1.6, wet=.2,
-                levels={'trumpet': 0, 'marimba': -6, 'flute': -8, 'glock': -7, 'strings': -9, 'horn': -9, 'brassstab': -4, 'upright': -8},
-                rel={'trumpet': .6, 'strings': 1.2, 'horn': 1.2, 'glock': 1.5})
+                levels={'flute': 0, 'vibes': -3, 'marimba': -6, 'glock': -7, 'strings': -9, 'upright': -8},
+                rel={'flute': .8, 'vibes': 1.5, 'strings': 1.2, 'glock': 1.5})
 
 
 MUSIC = {'music-board': board, 'music-map': map_music, 'jingle-results': results, 'jingle-new-era': new_era}

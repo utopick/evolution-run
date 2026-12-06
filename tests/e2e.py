@@ -6,6 +6,7 @@ Any console error or uncaught exception fails the test that caused it.
 """
 import functools, http.server, json, os, shutil, sys, tempfile, threading, time, unittest
 from selenium import webdriver
+from selenium.webdriver import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
@@ -80,7 +81,7 @@ class T(unittest.TestCase):
         """Change the saved game, then reload so the page uses it."""
         s = self.save() if D.execute_script("return !!localStorage.getItem('evorun.save')") else None
         if s is None:
-            D.find_element(By.ID, "mPlay").click(); self.wait(lambda: self.save())
+            self.start_drop(); self.wait(lambda: self.save())
             s = self.save()
         for k, v in mods.items():
             cur = s
@@ -115,11 +116,33 @@ class T(unittest.TestCase):
             if self.win(): self.close_wins()
             time.sleep(0.15)
         self.fail("drain timed out")
-    def skip_tutorial(self):
-        D.find_element(By.ID, "mPlay").click()
-        self.wait(lambda: D.find_element(By.CSS_SELECTOR, "#tut.on"))
-        D.find_element(By.ID, "tutSkip").click()
-        self.wait(lambda: not D.find_elements(By.CSS_SELECTOR, "#tut.on"))
+    def pick(self, mode, button="mPlay"):
+        """Press a Play button and choose a mode on the card window."""
+        D.find_element(By.ID, button).click()
+        self.wait(lambda: D.find_elements(By.CSS_SELECTOR, '.modecard[data-mode="%s"]' % mode))
+        time.sleep(0.3)
+        D.find_element(By.CSS_SELECTOR, '.modecard[data-mode="%s"]' % mode).click()
+        self.wait(lambda: D.find_element(By.ID, "board").is_displayed())
+    def start_drop(self, button="mPlay"):
+        self.pick("drop", button)
+        self.close_wins()                                 # the first-time Drop introduction
+        self.wait(lambda: not self.win())
+    def start_slide(self, button="mPlay"):
+        """Start Slide and skip the lesson if it comes up."""
+        self.pick("slide", button)
+        if D.find_elements(By.CSS_SELECTOR, "#tut.on"):
+            D.find_element(By.ID, "tutSkip").click()
+            self.wait(lambda: not D.find_elements(By.CSS_SELECTOR, "#tut.on"))
+    def cell(self, i): return D.find_element(By.CSS_SELECTOR, '#grid .cell[data-idx="%d"]' % i)
+    def drag(self, i, dx, dy):
+        """A real mouse drag that starts on square i."""
+        ActionChains(D).move_to_element(self.cell(i)).click_and_hold().move_by_offset(dx // 2, dy // 2).move_by_offset(dx - dx // 2, dy - dy // 2).release().perform()
+    def slide_game(self, board, **mods):
+        """Reload with a chosen Slide game running (square: level), no eggs, lesson done."""
+        b = [0] * 49
+        for k, v in board.items(): b[k] = v
+        self.put(mode="slide", tutorialDone=True, dropIntroDone=True, slide__board=b, slide__eggs=[], slide__over=False, slide__pocket=None, **mods)
+        self.start_slide()
     def free_cells(self):
         return [c for c in D.find_elements(By.CSS_SELECTOR, "#grid .cell.free")]
 
@@ -130,42 +153,58 @@ class T(unittest.TestCase):
         for i in ("mPlay", "mMap", "mSet"):
             self.assertTrue(D.find_element(By.ID, i).get_attribute("title"))
 
-    def test_02_tutorial_plays_through(self):
+    def test_02_slide_lesson_plays_through(self):
         D.find_element(By.ID, "mPlay").click()
+        self.wait(lambda: D.find_elements(By.CSS_SELECTOR, ".modecard"))
+        modes = [c.get_attribute("data-mode") for c in D.find_elements(By.CSS_SELECTOR, ".modecard")]
+        self.assertEqual(modes, ["slide", "drop"])        # Slide first, and the default
+        self.assertIn("last", D.find_element(By.CSS_SELECTOR, '.modecard[data-mode="slide"]').get_attribute("class"))
+        self.shot("01b-mode-picker")
+        time.sleep(0.3); D.find_element(By.CSS_SELECTOR, '.modecard[data-mode="slide"]').click()
         self.wait(lambda: D.find_element(By.CSS_SELECTOR, "#tut.on"))
         self.shot("02-tutorial-hello")
-        D.find_element(By.ID, "tutNext").click()          # hello -> next
-        D.find_element(By.ID, "tutNext").click()          # next -> place
+        D.find_element(By.ID, "tutNext").click()          # hello -> eggs
         self.wait(lambda: D.find_element(By.ID, "tutPointer").is_displayed())
-        self.shot("03-tutorial-place")
-        D.find_element(By.CSS_SELECTOR, '#grid .cell[data-idx="45"]').click()
+        self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid .egg")), 2)
+        self.shot("02b-tutorial-eggs")
+        D.find_element(By.ID, "tutNext").click()          # eggs -> drag
+        self.wait(lambda: D.find_element(By.ID, "tutArrow").is_displayed())
+        self.assertEqual(D.find_element(By.ID, "tutArrow").text, "\u2193")
+        self.shot("03-tutorial-drag")
+        self.drag(18, 0, 90)                              # the creature the turtle points at, down
         self.wait(lambda: self.win())                     # new creature window
         self.shot("04-era-window")
-        self.assertEqual(self.save()["board"][45], 3)
-        self.assertEqual(self.save()["res"]["dna"], 0)    # a new creature no longer gives DNA
+        s = self.save()["slide"]
+        self.assertEqual(s["board"][32], 2); self.assertEqual(s["board"][30], 0)
+        self.assertEqual(self.save()["res"]["dna"], 0)
         self.drain(lambda: "Wonderful" in D.find_element(By.ID, "tutText").text)
         time.sleep(0.6); self.close_wins()
         self.shot("05-tutorial-merged")
-        D.find_element(By.ID, "tutNext").click()          # merged -> pocket
-        D.find_element(By.ID, "pocketSlot").click()
-        self.wait(lambda: D.find_element(By.ID, "pocketSlot").get_attribute("data-piece") != "")
+        D.find_element(By.ID, "tutNext").click()          # merged -> second drag
+        self.wait(lambda: D.find_element(By.ID, "tutArrow").is_displayed())
+        self.assertIn("combo", D.find_element(By.ID, "tutText").text)
+        self.drag(17, 0, 90)
+        self.drain(lambda: "A combo" in D.find_element(By.ID, "tutText").text)
+        time.sleep(0.6); self.close_wins()
+        D.find_element(By.ID, "tutNext").click()          # combo -> pocket
+        D.find_element(By.ID, "tutNext").click()          # pocket -> map
         self.wait(lambda: "map" in D.find_element(By.ID, "tutText").text.lower())
         D.find_element(By.ID, "tutNext").click()
         self.wait(lambda: not D.find_elements(By.CSS_SELECTOR, "#tut.on"))
         self.assertTrue(self.save()["tutorialDone"])
+        self.assertEqual(self.save()["mode"], "slide")
 
     def test_03_tutorial_skip_and_no_lock(self):
-        D.find_element(By.ID, "mPlay").click()
+        self.pick("slide")
         self.wait(lambda: D.find_element(By.CSS_SELECTOR, "#tut.on"))
-        # place somewhere else entirely, the tutorial must still go on
         D.find_element(By.ID, "tutNext").click(); D.find_element(By.ID, "tutNext").click()
-        D.find_element(By.CSS_SELECTOR, '#grid .cell[data-idx="40"]').click()
+        self.drag(30, 0, -90)                             # a different drag than the one asked for: the lesson must go on
         self.wait(lambda: not D.find_elements(By.CSS_SELECTOR, "#tut.on") or D.find_element(By.ID, "tutNext").is_displayed())
         D.find_element(By.ID, "tutSkip").click()
         self.assertTrue(self.save()["tutorialDone"])
 
     def test_04_full_game_to_the_end(self):
-        self.skip_tutorial()
+        self.start_drop()
         self.shot("06-board-phone")
         for _ in range(400):
             w = self.win()
@@ -191,7 +230,7 @@ class T(unittest.TestCase):
         self.shot("08-map-phone")
 
     def test_05_map_grow_finish_perk(self):
-        self.skip_tutorial()
+        self.start_drop()
         self.put(res__dna=10, res__food=500, maxLevel=5, over=True)
         D.find_element(By.ID, "mMap").click()
         self.wait(lambda: D.find_element(By.ID, "map").is_displayed())
@@ -209,13 +248,12 @@ class T(unittest.TestCase):
         self.assertIn("stage 1", D.find_element(By.CSS_SELECTOR, ".win .perknow").get_attribute("textContent"))
         self.shot("10-habitat-ready")
         self.close_wins()
-        # tapping a ready habitat only opens its window; habitats open no squares (rows come from the best creature)
+        # tapping a ready habitat only opens its window; habitats open no squares in Drop (rings come from the best creature)
         D.find_element(By.CSS_SELECTOR, '.spot[data-id="1"]').click()
         self.wait(lambda: self.win()); self.close_wins()
-        D.find_element(By.ID, "mGo").click()
-        self.wait(lambda: D.find_element(By.ID, "board").is_displayed())
+        self.start_drop("mGo")
         self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid .cell")), 49)
-        self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid .cell.locked")), 49 - 14)
+        self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid .cell.locked")), 49 - 9)   # Drop starts as the middle 3 x 3
         # the pocket perk: the next game starts with a creature in the pocket
         self.assertNotEqual(D.find_element(By.ID, "pocketSlot").get_attribute("data-piece"), "")
 
@@ -235,10 +273,9 @@ class T(unittest.TestCase):
         self.shot("09b-habitat-35")
 
     def test_06_shop_and_pocket(self):
-        self.skip_tutorial()
+        self.start_drop()
         self.put(res__food=300, maxLevel=4, over=True)
-        D.find_element(By.ID, "mPlay").click()
-        self.wait(lambda: D.find_element(By.ID, "board").is_displayed())
+        self.start_drop()
         D.find_element(By.ID, "bShop").click()
         self.wait(lambda: self.win()); self.shot("11-shop")
         D.find_element(By.CSS_SELECTOR, '.shopitem[data-piece="meteor"]').click()
@@ -263,7 +300,7 @@ class T(unittest.TestCase):
         self.wait(lambda: self.save()["settings"]["sound"] is False)
         self.click_win("How to play"); self.wait(lambda: "three" in self.win()[-1].text); self.close_wins()
         # export, edit, import
-        self.skip_tutorial(); D.find_element(By.ID, "bMenu").click()
+        self.start_drop(); D.find_element(By.ID, "bMenu").click()
         self.put(best=4242, res__dna=7)
         D.find_element(By.ID, "mSet").click(); self.click_win("Export progress")
         text = D.find_element(By.CSS_SELECTOR, 'textarea[data-role="export"]').get_attribute("value")
@@ -291,44 +328,183 @@ class T(unittest.TestCase):
         self.assertEqual(self.save()["res"]["food"], 0)
 
     def test_08_reload_keeps_progress(self):
-        self.skip_tutorial()
+        self.start_drop()
         c = self.free_cells()[0]; idx = c.get_attribute("data-idx"); c.click()
         self.wait(lambda: self.save()["score"] > 0)
         score = self.save()["score"]
         D.get(BASE + "?seed=5")
         self.wait(lambda: D.find_element(By.ID, "mPlay").is_displayed())
-        D.find_element(By.ID, "mPlay").click()                         # resumes the running game
-        self.wait(lambda: D.find_element(By.ID, "board").is_displayed())
+        self.start_drop()                                              # resumes the running game
         self.assertEqual(self.save()["score"], score)
         self.assertTrue(D.find_elements(By.CSS_SELECTOR, '#grid .cell[data-idx="%s"] img.pc' % idx))
         self.assertEqual(D.find_element(By.CSS_SELECTOR, "#pScore span").text, str(score))
 
     def test_09_corrupt_save_is_ignored(self):
         self.store('{"v":1,"board":[99]}')
-        D.find_element(By.ID, "mPlay").click()
+        self.pick("slide")
         self.wait(lambda: D.find_element(By.CSS_SELECTOR, "#tut.on"))
 
     def test_09b_old_save_starts_fresh(self):
         self.store(json.dumps({"v": 1, "board": [0] * 36, "res": {"food": 40, "knowledge": 0, "dna": 2}}))
-        D.find_element(By.ID, "mPlay").click()
+        self.pick("slide")
         self.wait(lambda: D.find_element(By.CSS_SELECTOR, "#tut.on"))
-        self.assertEqual(self.save()["v"], 2)
+        self.assertEqual(self.save()["v"], 3)
+
+    def test_09c_version_2_save_migrates(self):
+        v2 = {"v": 2, "board": [0] * 49, "next": 3, "pocket": None, "score": 99, "best": 1234, "placed": 5, "over": False, "last": None,
+              "run": {"know": 0, "dna": 0}, "res": {"food": 77, "knowledge": 8, "dna": 4}, "maxLevel": 7, "tutorialDone": True,
+              "hab": {"1": {"s": "grown"}}, "settings": {"sound": True, "music": True, "lang": ""}}
+        v2["board"][31] = 4
+        self.store(json.dumps(v2))
+        self.start_slide()                                # Slide's lesson is new to them
+        s = self.save()
+        self.assertEqual((s["v"], s["best"], s["res"]["food"], s["maxLevel"], s["hab"]), (3, 1234, 77, 7, {"1": {"s": "grown"}}))
+        self.assertEqual(s["slide"]["best"], 0); self.assertEqual(s["score"], 0); self.assertTrue(s["over"])
+        self.assertTrue(s["tutorialDone"])                # skipped just now
+        # one square opened for the grown habitat: 10 open squares in Slide
+        self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid .cell.locked")), 49 - 10)
 
     def test_10_wide_layout(self):
         size(*WIDE)
         D.get(BASE + "?seed=5"); self.wait(lambda: D.find_element(By.ID, "mPlay").is_displayed())
         self.assertIn("menu-wide", D.find_element(By.ID, "menuBg").get_attribute("src"))
         self.shot("13-menu-wide")
-        self.skip_tutorial()
+        self.start_slide()
         self.wait(lambda: any("-wide" in (D.find_element(By.ID, i).get_attribute("src") or "") and D.find_element(By.ID, i).get_attribute("class").endswith("on") for i in ("bgA", "bgB")))
         self.shot("14-board-wide")
+        self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid .cell.locked")), 40)
+        # the open 3 x 3 sits in the middle of the board
+        o = [c.rect for c in D.find_elements(By.CSS_SELECTOR, "#grid .cell:not(.locked)")]
+        gr = D.find_element(By.ID, "grid").rect
+        self.assertAlmostEqual((min(r["x"] for r in o) + max(r["x"] + r["width"] for r in o)) / 2, gr["x"] + gr["width"] / 2, delta=3)
+        self.assertAlmostEqual((min(r["y"] for r in o) + max(r["y"] + r["height"] for r in o)) / 2, gr["y"] + gr["height"] / 2, delta=3)
         g = D.find_element(By.ID, "grid").rect
         self.assertGreater(g["height"], 500); self.assertLessEqual(g["y"] + g["height"], 700)
-        self.assertGreater(D.find_element(By.ID, "nextSlot").rect["x"], g["x"] + g["width"])   # dock sits beside the board
+        self.assertGreater(D.find_element(By.ID, "pocketSlot").rect["x"], g["x"] + g["width"])   # dock sits beside the board
         D.find_element(By.ID, "bMap").click(); self.wait(lambda: D.find_element(By.ID, "map").is_displayed())
         self.shot("15-map-wide")
         D.find_element(By.ID, "mMenu").click(); D.find_element(By.ID, "mSet").click(); self.wait(lambda: self.win())
         self.shot("16-settings-wide")
+
+    def test_10b_slide_board_on_the_phone(self):
+        self.start_slide()
+        self.shot("06-slide-board-phone")
+        self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid .cell:not(.locked)")), 9)
+        self.assertFalse(D.find_element(By.ID, "nextSlot").is_displayed())      # Slide has no Next spot
+        self.assertTrue(D.find_element(By.ID, "pocketSlot").is_displayed())
+        self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid .egg")), 2)
+        g = D.find_element(By.ID, "grid").rect
+        self.assertLessEqual(g["x"] + g["width"], 390); self.assertLessEqual(g["y"] + g["height"], 844)
+        self.cell(0).click()                                                    # a closed square explains itself
+        self.wait(lambda: any("habitat" in t.text for t in D.find_elements(By.CSS_SELECTOR, ".toast")))
+
+    def test_12_a_mouse_drag_slides_and_merges(self):
+        self.slide_game({18: 1, 30: 1, 31: 1})
+        self.drag(18, 0, 90)
+        self.wait(lambda: self.save()["slide"]["board"][32] == 2)
+        s = self.save()["slide"]
+        self.assertEqual((s["board"][30], s["board"][31]), (0, 0))   # the three 1s are gone
+        self.assertEqual(s["score"], 30)
+        self.assertEqual(len(s["eggs"]), 2)               # the old eggs hatched, new ones are planned
+        self.assertEqual(sum(1 for v in s["board"] if v), 1)   # just the 2 (this game had no eggs)
+        self.drain(lambda: not self.win())
+        self.close_wins()
+
+    def test_12b_short_or_blocked_drags_do_nothing(self):
+        self.slide_game({25: 1, 24: 2})
+        before = self.save()["slide"]
+        self.drag(24, 8, 0)                               # shorter than a quarter of a square
+        self.drag(25, 90, 0)                              # nothing moves: the edge of the open squares
+        time.sleep(0.8)
+        self.assertEqual(self.save()["slide"], before)
+        self.drag(25, -0, 90)                             # down: now it moves
+        self.wait(lambda: self.save()["slide"]["board"][25] == 0)
+
+    def test_12c_pocket_is_dragged_and_a_full_board_ends_the_game(self):
+        chk = lambda i: (i // 7 + i % 7) % 2 + 1
+        board = {i: chk(i) for i in (16, 17, 18, 23, 25, 30, 31, 32)}
+        self.slide_game(board)
+        self.put(slide__pocket=1)
+        self.start_slide()
+        D.find_element(By.ID, "pocketSlot").click()       # a tap only explains
+        self.wait(lambda: any("Drag" in t.text for t in D.find_elements(By.CSS_SELECTOR, ".toast")))
+        ActionChains(D).click_and_hold(D.find_element(By.ID, "pocketSlot")).move_by_offset(0, -60).move_to_element(self.cell(24)).release().perform()
+        self.wait(lambda: self.win() and "Game over" in self.win()[-1].text, 10)
+        self.shot("07-slide-results")
+        s = self.save()
+        self.assertTrue(s["slide"]["over"]); self.assertEqual(s["slide"]["best"], s["slide"]["score"]); self.assertEqual(s["best"], 0)
+        self.close_wins()
+        self.wait(lambda: D.find_element(By.ID, "map").is_displayed())
+
+    def test_13_switching_modes_keeps_both_games(self):
+        self.slide_game({18: 1, 30: 1, 31: 1})
+        self.drag(18, 0, 90)
+        self.wait(lambda: self.save()["slide"]["score"] == 30)
+        self.drain(lambda: not self.win()); self.close_wins()
+        slide_before = self.save()["slide"]
+        D.find_element(By.ID, "bMenu").click()
+        self.start_drop()
+        self.assertEqual(self.save()["mode"], "drop")
+        c = self.free_cells()[0]; idx = int(c.get_attribute("data-idx")); c.click()
+        self.wait(lambda: self.save()["score"] > 0)
+        drop_before = {k: self.save()[k] for k in ("board", "score", "next")}
+        self.assertEqual(self.save()["slide"], slide_before)
+        D.find_element(By.ID, "bMenu").click()
+        D.find_element(By.ID, "mPlay").click()            # the picker remembers the last mode and shows the games waiting
+        self.wait(lambda: D.find_elements(By.CSS_SELECTOR, ".modecard"))
+        self.assertIn("last", D.find_element(By.CSS_SELECTOR, '.modecard[data-mode="drop"]').get_attribute("class"))
+        self.wait(lambda: "waiting" in D.find_element(By.CSS_SELECTOR, '.modecard[data-mode="slide"]').text)
+        self.shot("01c-mode-picker-running")
+        time.sleep(0.3); D.find_element(By.CSS_SELECTOR, '.modecard[data-mode="slide"]').click()
+        self.wait(lambda: D.find_element(By.ID, "board").is_displayed())
+        self.assertEqual(self.save()["slide"], slide_before)            # resumed, not restarted
+        self.assertTrue(D.find_elements(By.CSS_SELECTOR, '#grid .cell[data-idx="32"] img.pc'))
+        D.find_element(By.ID, "bMenu").click()
+        self.start_drop()
+        self.assertEqual({k: self.save()[k] for k in ("board", "score", "next")}, drop_before)
+        self.assertTrue(D.find_elements(By.CSS_SELECTOR, '#grid .cell[data-idx="%d"] img.pc' % idx))
+
+    def test_14_drop_introduction_shows_once(self):
+        self.pick("drop")
+        self.wait(lambda: self.win())
+        self.wait(lambda: "Step 1 of 3" in self.win()[-1].text)
+        self.shot("04b-drop-intro")
+        self.click_win("Next"); self.click_win("Next")
+        self.wait(lambda: "Step 3 of 3" in self.win()[-1].text)
+        self.click_win("Let us play!")
+        self.wait(lambda: not self.win())
+        self.assertTrue(self.save()["dropIntroDone"])
+        D.find_element(By.ID, "bMenu").click()
+        self.start_drop()                                 # the second time there is no window
+
+    def test_15_jingles_duck_the_music(self):
+        stub = """
+        window.__ramps = [];
+        class P { constructor(v) { this.value = v || 0; } setValueAtTime(v, t) { __ramps.push(['set', v, t]); } linearRampToValueAtTime(v, t) { __ramps.push(['ramp', v, t]); }
+          exponentialRampToValueAtTime() {} cancelScheduledValues() {} }
+        const node = () => ({ gain: new P(1), frequency: new P(), connect() {}, start() {}, stop() {}, loop: false });
+        window.AudioContext = function () { this.currentTime = 10; this.state = 'running'; this.destination = {}; this.createGain = () => { const n = node(); n.gain.value = 1; return n; };
+          this.createBufferSource = node; this.createOscillator = node; this.decodeAudioData = (ab, ok) => ok({ duration: 2 }); this.resume = () => {}; this.suspend = () => {}; };
+        """
+        ident = D.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": stub})["identifier"]
+        try:
+            board = {i: (i // 7 + i % 7) % 2 + 1 for i in (16, 17, 18, 23, 25, 30, 31, 32)}
+            self.slide_game(board)
+            self.put(slide__pocket=1)
+            D.execute_script("window.__ramps = []")
+            self.start_slide()
+            time.sleep(2.5)                               # the sounds load after the first touch
+            D.find_element(By.ID, "pocketSlot").click()
+            ActionChains(D).click_and_hold(D.find_element(By.ID, "pocketSlot")).move_by_offset(0, -60).move_to_element(self.cell(24)).release().perform()
+            self.wait(lambda: self.win() and "Game over" in self.win()[-1].text, 10)
+            r = D.execute_script("return __ramps")
+            self.assertIn(["ramp", 0.1, 10.15], r)        # down to a tenth in 0.15 s
+            self.assertIn(["set", 0.1, 12.15], r)         # held for the jingle's two seconds
+            self.assertTrue(any(x[:2] == ["ramp", 0.55] and abs(x[2] - 12.95) < 1e-6 for x in r))   # and back over 0.8 s
+            self.assertEqual([x for x in r if x[0] == "ramp" and x[1] == 0.1 and x[2] != 10.15], [])
+        finally:
+            D.execute_cdp_cmd("Page.removeScriptToEvaluateOnNewDocument", {"identifier": ident})
+        self.close_wins()
 
     def test_11_offline_after_first_visit(self):
         self.wait(lambda: D.execute_script("return navigator.serviceWorker.ready.then(r => !!r.active)"), 15)
@@ -340,8 +516,7 @@ class T(unittest.TestCase):
             D.get(BASE)
             self.wait(lambda: D.find_element(By.ID, "mPlay").is_displayed())
             self.assertTrue(D.execute_script("return document.querySelector('.logo').naturalWidth > 0"))
-            D.find_element(By.ID, "mPlay").click()
-            self.wait(lambda: D.find_element(By.ID, "board").is_displayed())
+            self.pick("slide")
         finally:
             D.execute_cdp_cmd("Network.emulateNetworkConditions", {"offline": False, "latency": 0, "downloadThroughput": -1, "uploadThroughput": -1})
         D.get_log("browser")   # offline reloads may log network noise from the first request; the page itself must be error free

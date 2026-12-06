@@ -4,13 +4,17 @@ Evolution Run is a merge game about the history of life. Cute, glossy slime crea
 
 ## How to play
 
-You play on a board of 7 by 7 squares, and at the start only the bottom two rows are open. The creature in the Next spot goes onto any empty open square you tap. When three or more of the same creature touch side by side, they join into the next creature in the story, and if that new creature now touches two more of its own kind, they join again, which is called a combo. Making a creature for the first time is a special moment, because it unlocks that creature's home on the map.
+There are two ways to play, and the Play button asks which one you want. Slide is the main one and the first card. Drop is the original game and the second.
 
-The pocket, the pink shell beside the board, keeps one creature for later. Tap it to put the next creature aside, or to swap it with the one inside. Sometimes a meteor or a mutation appears instead of a creature. Drop a meteor on a creature to clear its square, and drop a mutation on a creature to turn it into the next one.
+In Slide you press a creature and drag it up, down, left or right. It slides as far as it can, and the creatures lined up right in front of it slide along with it, until the one in front reaches the edge of the open squares, a closed square or another creature. When three or more of the same creature touch side by side after a slide, they join into the next creature in the story, and if that new creature now touches two more of its own kind, they join again, which is called a combo. Small eggs on the board show where new creatures will hatch after your next move. The pocket, the pink shell beside the board, keeps one piece, and you drag it onto the board: a creature onto an empty square, a meteor onto a creature to clear it, or a mutation onto a creature to turn it into the next one. A combo of three or more merges in one move puts a mutation in an empty pocket. A Slide game ends when every open square is full and nothing can slide.
 
-The game ends when there is no free open square left. Your score turns into food, and merging bigger creatures gives you knowledge while you play, so both come from playing and nothing is waiting for you when you come back. The game then takes you to the map, where you spend food and knowledge to grow a habitat for a creature you have reached. Habitats take some time to grow. DNA can finish one at once, and you earn DNA from combos of three or more merges in one move and from beating your best score.
+In Drop the creature in the Next spot goes onto any empty open square you tap, and three or more that touch join in the same way. Tap the pocket to put the Next piece aside or to swap it. Sometimes a meteor or a mutation turns up as the Next piece. A Drop game ends when there is no free open square left.
 
-The board grows by a whole row when you first reach creature 6, 12, 18, 24 and 30, so from creature 30 on you play on all 49 squares. Every habitat that has grown gives a small perk that lasts: a creature waiting in your pocket at the start of a game, a little more food at the end of one, cheaper shop items, a slightly better chance of a mutation, or more knowledge from big merges. The shop sells creatures, meteors and mutations for food. The old turtle in the first game explains the basics step by step, and you can see it again in Settings, under How to play.
+Both modes use a board of 7 by 7 squares that starts as the middle 3 by 3. In Slide one more square opens for every habitat you grow, ring by ring from the middle, and the last five squares open when you reach creatures 31 to 35. In Drop the 5 by 5 ring opens all at once when you first reach creature 6 and the whole board when you reach creature 18. Making a creature for the first time unlocks that creature's home on the map.
+
+The two modes share your best creature, your habitats, your perks, your food, your knowledge and your DNA, but each one keeps its own game in progress and its own best score, so you can switch without losing anything. Your score turns into food when a game ends, and merging bigger creatures gives you knowledge while you play. The game then takes you to the map, where you spend food and knowledge to grow a habitat for a creature you have reached. Habitats take some time to grow, and DNA can finish one at once. You earn DNA from combos of three or more merges in one move and from beating your best score.
+
+Every habitat that has grown gives a small perk that lasts: a creature waiting in your pocket at the start of a game, a little more food at the end of one, cheaper shop items, a better chance of a mutation, or more knowledge from big merges. The shop sells creatures, meteors and mutations for food. The old turtle in your first Slide game explains the basics step by step, and you can see it again in Settings, under How to play. The first time you play Drop, a short window explains it in three steps.
 
 The game is available in English and Spanish and follows your browser's language at first. In Settings you can change the language, turn the sound and the music on or off, export your progress as text or a file, import it again, or erase it.
 
@@ -26,9 +30,9 @@ To play on a phone, open the same address through your computer's address on the
 
 The rules are in `core.js` and are tested without a browser:
 
-    node --test tests/core.test.js
+    node --test tests/
 
-The screens are tested in a real headless Chrome with Selenium. The test plays the lesson, a whole game to the end, the map, the shop, the settings, the language switch, export and import, reloading, the wide layout and going offline, and it fails on any console error. You need Chrome and a Python with Selenium installed (`pip install selenium`):
+The screens are tested in a real headless Chrome with Selenium. The test plays the Slide lesson with real mouse drags, a whole Drop game to the end, the mode picker, switching between the two games, the map, the shop, the settings, the language switch, export and import, reloading, the wide layout and going offline, and it fails on any console error. You need Chrome and a Python with Selenium installed (`pip install selenium`):
 
     python3 tests/e2e.py
 
@@ -45,8 +49,8 @@ Run it again whenever a picture in `art/` or a file in `assets/audio/` changes. 
 ## Where things are
 
 - `core.js` holds the rules and has no screen code. `texts.js` has all the words in English and Spanish. `app.js` draws the screens, plays the sounds and runs the lesson. `index.html` holds the screens and the styles.
-- `docs/DESIGN.md` explains the rules, the perks and the economy with all its numbers, `docs/ART-PROMPTS.md` lists the art, and `docs/ROADMAP.md` describes the arcade mode planned for later.
-- `sw.js` and `manifest.webmanifest` make the game installable and offline. Saved progress is kept in the browser's local storage under the key `evorun.save`. The save has a version, and progress from an older version is not loaded, so the game starts fresh.
+- `docs/DESIGN.md` explains the rules, the perks and the economy with all its numbers, `docs/ART-PROMPTS.md` lists the art, and `docs/ROADMAP.md` has the plans for later.
+- `sw.js` and `manifest.webmanifest` make the game installable and offline. Saved progress is kept in the browser's local storage under the key `evorun.save`. The save has a version, now 3. A save from version 2, made before Slide existed, is carried over: your food, knowledge, DNA, habitats, best creature, settings and best score (which becomes Drop's best) are kept, and only the game that was running is dropped. Anything older starts fresh.
 
 ## Licenses and credits
 

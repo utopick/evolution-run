@@ -76,7 +76,8 @@
 
   // ---------- sound (Web Audio; missing files are simply skipped) ----------
   var Snd = (function () {
-    var ctx, gMusic, gSfx, buffers = {}, names = [], wanted = null, playing = null, src = null, loading = false;
+    var ctx, gMusic, gSfx, buffers = {}, names = [], wanted = null, playing = null, src = null, loading = false, duckUntil = 0;
+    var MUSIC = 0.55, DUCKED = 0.1;
     function init() {
       if (ctx) return;
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -102,11 +103,30 @@
     }
     function apply() {
       if (!ctx) return;
-      gMusic.gain.value = S.settings.music ? 0.55 : 0;
+      gMusic.gain.cancelScheduledValues(0); duckUntil = 0;
+      gMusic.gain.value = S.settings.music ? MUSIC : 0;
       gSfx.gain.value = S.settings.sound ? 1 : 0;
     }
+    // A jingle is played over the looping music, which is on other chords, so the music ducks: down to DUCKED in
+    // 0.15 s, held for the jingle's length, back up over 0.8 s. A second jingle extends the hold. Music off stays off.
+    function duck(len) {
+      if (!ctx || !S.settings.music) return;
+      var g = gMusic.gain, t = ctx.currentTime;
+      duckUntil = Math.max(duckUntil, t + 0.15 + len);
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(DUCKED, t + 0.15); g.setValueAtTime(DUCKED, duckUntil); g.linearRampToValueAtTime(MUSIC, duckUntil + 0.8);
+    }
+    function whoosh() {   // the slide sound: a short falling note
+      var t = ctx.currentTime, o = ctx.createOscillator(), e = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(560, t); o.frequency.exponentialRampToValueAtTime(220, t + 0.16);
+      e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(0.3, t + 0.02); e.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      o.connect(e); e.connect(gSfx); o.start(t); o.stop(t + 0.22);
+    }
     function sfx(n) {
-      if (!ctx || !buffers[n] || !S.settings.sound) return;
+      if (!ctx || !S.settings.sound) return;
+      if (n === 'sfx-slide' && !buffers[n]) { whoosh(); return; }
+      if (!buffers[n]) return;
+      if (n.indexOf('jingle-') === 0) duck(buffers[n].duration);
       var s = ctx.createBufferSource(); s.buffer = buffers[n]; s.connect(gSfx); s.start();
     }
     function music(n) {
@@ -122,7 +142,7 @@
       if (!ctx) return;
       if (document.hidden) ctx.suspend(); else ctx.resume();
     });
-    return { sfx: sfx, music: music, apply: apply, unlock: unlock, setNames: function (l) { names = l; if (ctx) load(); } };
+    return { sfx: sfx, music: music, apply: apply, unlock: unlock, musicGain: function () { return gMusic ? gMusic.gain.value : null; }, setNames: function (l) { names = l; if (ctx) load(); } };
   })();
   document.addEventListener('pointerdown', function () { Snd.unlock(); }, { passive: true });
   document.addEventListener('click', function (e) {
@@ -167,13 +187,19 @@
   var queue = Promise.resolve();
   function enqueue(fn) { queue = queue.then(function () { return new Promise(function (res) { fn(res); }); }); }
 
+  // The game being played: Drop lives in the state itself, Slide in S.slide.
+  function G() { return C.game(S, S.mode); }
+  var bestOn = function () { return C.bestOnBoard(G()); };
+  var busy = false, animTok = 0;   // busy while a move is being shown
+
   // ---------- screens ----------
   var screen = 'menu';
   function show(name) {
     if (screen === 'board' && name !== 'board' && tut.on) tutEnd();
+    animTok++; busy = false;
     screen = name;
     $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === name); });
-    if (name === 'board') { renderBoard(); setBg(C.bestOnBoard(S)); Snd.music('music-board'); noticeOpening(); }
+    if (name === 'board') { renderBoard(); setBg(bestOn()); Snd.music('music-board'); noticeOpening(); }
     else Snd.music('music-map');
     if (name === 'map') { buildClouds(); updateMap(); centerMap(); }
     if (name === 'menu') setMenuBg();
@@ -185,11 +211,11 @@
   function updateRes() {
     var r = S.res;
     [['#pFood', r.food], ['#pKnow', r.knowledge], ['#pDna', r.dna], ['#mFood', r.food], ['#mKnow', r.knowledge], ['#mDna', r.dna],
-      ['#pScore', S.score], ['#pBest', S.best]].forEach(function (p) { $('span', $(p[0])).textContent = p[1]; });
+      ['#pScore', G().score], ['#pBest', G().best]].forEach(function (p) { $('span', $(p[0])).textContent = p[1]; });
     $('#pFood').title = T('kind.food'); $('#mFood').title = T('kind.food');
     $('#pKnow').title = T('kind.knowledge'); $('#mKnow').title = T('kind.knowledge');
     $('#pDna').title = T('kind.dna'); $('#mDna').title = T('kind.dna');
-    $('#pScore').title = T('board.score'); $('#pBest').title = T('board.best');
+    $('#pScore').title = T('board.score'); $('#pBest').title = T('board.best') + ' (' + T('mode.' + S.mode) + ')';
   }
 
   // ---------- board ----------
@@ -223,25 +249,32 @@
   var grid = $('#grid');
   grid.style.setProperty('--n', C.SIZE);
   for (var gi = 0; gi < C.CELLS; gi++) grid.append(h('button', { class: 'cell', 'data-idx': gi, title: '' }));
-  var lastOpen = null;
 
   function renderBoard(anim) {
     anim = anim || {};
+    var g = G(), slideMode = S.mode === 'slide', board = anim.board || g.board;
+    $('#board').classList.toggle('slide', slideMode);
     $$('.cell', grid).forEach(function (cell, i) {
-      var open = C.isOpen(S, i), v = S.board[i], img = $('img.pc', cell);
+      var open = C.isOpen(S, i, S.mode), v = board[i], img = $('img.pc', cell), egg = $('.egg', cell);
       cell.classList.toggle('locked', !open);
       cell.classList.toggle('free', open && !v);
+      var wantEgg = slideMode && !anim.noEggs && !v && g.eggs.indexOf(i) >= 0;
+      if (wantEgg && !egg) cell.append(h('span', { class: 'egg' }));
+      if (!wantEgg && egg) egg.remove();
       if (!v) { if (img) img.remove(); return; }
-      if (!img || Number(img.dataset.l) !== v) {
+      var arr = anim.arrive && anim.arrive[i];
+      if (!img || Number(img.dataset.l) !== v || arr) {
         if (img) img.remove();
         img = pieceImg(v); img.dataset.l = v; cell.append(img);
-        if (anim.born === i) { img.classList.add('born'); }
+        if (arr) { img.classList.add('arrive'); img.style.setProperty('--dx', arr.dx + 'px'); img.style.setProperty('--dy', arr.dy + 'px'); }
+        if (anim.born === i || (anim.hatch && anim.hatch[i])) { img.classList.add('born'); }
         if (anim.grew && anim.grew[i] !== undefined) { img.classList.add('grew'); img.style.animationDelay = anim.grew[i] + 's'; img.style.animationFillMode = 'backwards'; }
       }
     });
-    slot('#nextSlot', S.next); slot('#pocketSlot', S.pocket);
-    $('#nextSlot').dataset.piece = String(S.next);
-    $('#pocketSlot').dataset.piece = S.pocket === null ? '' : String(S.pocket);
+    if (!slideMode) { slot('#nextSlot', S.next); $('#nextSlot').dataset.piece = String(S.next); }
+    slot('#pocketSlot', g.pocket);
+    $('#pocketSlot').dataset.piece = g.pocket === null ? '' : String(g.pocket);
+    $('#pocketSlot').title = T(slideMode ? 'board.pocketing.slide' : 'board.pocketing');
     updateRes();
   }
   function slot(sel, p) {
@@ -249,15 +282,19 @@
     if (img) img.remove();
     if (p !== null) el.append(pieceImg(p));
   }
+  var lastOpen = { slide: null, drop: null };
   function noticeOpening() {
-    var n = C.openCount(S);
-    if (lastOpen !== null && n > lastOpen) { Snd.sfx('sfx-unlock'); toast(T('board.squares', { n: n - lastOpen })); }
-    lastOpen = n;
+    var m = S.mode, n = C.openCount(S, m);
+    if (lastOpen[m] !== null && n > lastOpen[m]) { Snd.sfx('sfx-unlock'); toast(n - lastOpen[m] === 1 ? T('board.square1') : T('board.squares', { n: n - lastOpen[m] })); }
+    lastOpen[m] = n;
   }
+  function resetOpen() { lastOpen = { slide: C.openCount(S, 'slide'), drop: C.openCount(S, 'drop') }; }
 
   grid.addEventListener('click', function (e) {
     var b = e.target.closest('.cell');
-    if (b) tapCell(Number(b.dataset.idx));
+    if (!b) return;
+    if (S.mode === 'slide') { if (b.classList.contains('locked')) toast(T('board.locked.slide')); return; }
+    tapCell(Number(b.dataset.idx));
   });
   function tapCell(i) {
     if (S.over) return;
@@ -270,8 +307,11 @@
     }
     handle(r.events, before);
   }
-  $('#pocketSlot').addEventListener('click', function () { var r = C.pocket(S, rng); if (r.ok) handle(r.events, S.board.slice()); });
-  $('#pocketSlot').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#pocketSlot').click(); } });
+  $('#pocketSlot').addEventListener('click', function () {
+    if (S.mode === 'slide') return;                       // Slide: the pocket is dragged, see below
+    var r = C.pocket(S, rng); if (r.ok) handle(r.events, S.board.slice());
+  });
+  $('#pocketSlot').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (S.mode === 'slide') toast(T('board.pocketing.slide')); else $('#pocketSlot').click(); } });
 
   function cellCenter(i, fxr) {
     var r = grid.children[i].getBoundingClientRect();
@@ -302,6 +342,22 @@
     });
   }
 
+  // Sounds, flying ghosts, bursts and numbers for the merges of one move. Returns when each new creature grows.
+  function mergeFx(merges) {
+    var delay = 0.08, grewMap = {};
+    merges.forEach(function (m, k) {
+      var d = delay + k * 0.34;
+      Snd.sfx(m.chain > 1 ? 'sfx-combo' : 'sfx-merge');
+      flyGhosts(m, d - 0.05);
+      burst(m.idx, d + 0.2);
+      floatText(m.idx, '+' + m.points, d + 0.2);
+      if (m.knowledge) floatText(m.idx, '+' + m.knowledge + ' ' + T('kind.knowledge'), d + 0.55);
+      if (m.to) grewMap[m.idx] = d + 0.25;
+      if (m.chain > 1) setTimeout(function () { toast(T('board.combo', { n: m.chain }), true); }, d * 1000);
+    });
+    return grewMap;
+  }
+
   function handle(events, before) {
     var eras = [], over = null, merges = [], born, grewMap = {}, i;
     events.forEach(function (e) {
@@ -314,19 +370,10 @@
       else if (e.type === 'mutation') { Snd.sfx('sfx-mutation'); burst(e.idx); }
       else if (e.type === 'dna') setTimeout(function () { toast(T('game.dna', { n: e.n }), true); }, 500);
     });
-    var delay = 0.08;
-    merges.forEach(function (m, k) {
-      var d = delay + k * 0.34;
-      Snd.sfx(m.chain > 1 ? 'sfx-combo' : 'sfx-merge');
-      flyGhosts(m, d - 0.05);
-      burst(m.idx, d + 0.2);
-      floatText(m.idx, '+' + m.points, d + 0.2);
-      if (m.knowledge) floatText(m.idx, '+' + m.knowledge + ' ' + T('kind.knowledge'), d + 0.55);
-      if (m.to) grewMap[m.idx] = d + 0.25;
-      if (m.chain > 1) setTimeout(function () { toast(T('board.combo', { n: m.chain }), true); }, d * 1000);
-    });
+    grewMap = mergeFx(merges);
     renderBoard({ born: born, grew: grewMap });
-    setBg(C.bestOnBoard(S));
+    setBg(bestOn());
+    noticeOpening();
     save();
     if (merges.length) tutEvent('merge');
     if (born !== undefined) tutEvent('place');
@@ -515,14 +562,13 @@
   function afterGrown(id) {
     Snd.sfx('sfx-grown'); Snd.sfx('sfx-unlock');
     toast(T('map.grown', { name: T('hb.' + id + '.name') }));
-    lastOpen = C.openCount(S);
   }
 
   // one-second clock: habitats finishing, countdowns, production
   setInterval(function () {
     var ev = C.tick(S, now());
     ev.forEach(function (e) { afterGrown(e.id); });
-    if (ev.length) save();
+    if (ev.length) { save(); if (screen === 'board') { renderBoard(); noticeOpening(); } }
     if (screen === 'map') updateMap();
     if (live) live.fn();
   }, 1000);
@@ -554,7 +600,7 @@
   }
   function howWin() {
     var w = openWin(T('howto.title'), function (b) {
-      for (var i = 1; i <= 7; i++) b.append(h('p', { text: T('howto.' + i) }));
+      for (var i = 1; i <= 10; i++) b.append(h('p', { text: T('howto.' + i) }));
       b.append(actions(pillBtn('green', T('howto.replay'), function () { w.close(); replay(); }, 'sm')));
     });
   }
@@ -592,7 +638,7 @@
         pillBtn('green', T('import.apply'), function () {
           var s = ta.value.length <= 200000 ? C.load(ta.value, now()) : null;
           if (!s) { Snd.sfx('sfx-error'); toast(T('import.bad')); return; }
-          S = s; save(); lastOpen = null; applyI18n(); Snd.apply(); renderAll(); cloudLevel = 0; toast(T('import.ok')); w.close(); show('menu');
+          S = s; save(); resetOpen(); applyI18n(); Snd.apply(); renderAll(); cloudLevel = 0; toast(T('import.ok')); w.close(); show('menu');
         }, 'sm')));
     });
   }
@@ -600,28 +646,31 @@
     var w = openWin(T('reset.title'), function (b) {
       b.append(h('p', { text: T('reset.text') }), actions(
         pillBtn('red', T('reset.yes'), function () {
-          var s = C.defaults(); s.settings = S.settings; S = s; save(); lastOpen = null; cloudLevel = 0; renderAll(); w.close(); toast(T('reset.done')); show('menu');
+          var s = C.defaults(); s.settings = S.settings; S = s; save(); resetOpen(); cloudLevel = 0; renderAll(); w.close(); toast(T('reset.done')); show('menu');
         }, 'sm'),
         pillBtn('green', T('reset.no'), function () { w.close(); }, 'sm')));
     }, 'modal');
   }
   function renderAll() { renderBoard(); updateRes(); updateMap(); setMenuBg(); }
 
-  // ---------- tutorial (a list of steps; every step can be skipped, so it never traps the player) ----------
+  // ---------- tutorial (Slide: a list of steps; every step can be skipped, so it never traps the player) ----------
   var TUT = [
     { text: 'tut.hello', btn: 'tut.next.btn', where: 'bottom' },
-    { text: 'tut.next', target: '#nextSlot', btn: 'tut.next.btn' },
-    { text: 'tut.place', target: '#grid .cell[data-idx="45"]', until: 'place', btn: 'tut.next.btn' },
+    { text: 'tut.eggs', target: '#grid .egg', btn: 'tut.next.btn' },
+    { text: 'tut.drag', drag: true, until: 'move', btn: 'tut.next.btn' },
     { text: function () { return tut.merged ? 'tut.merged' : 'tut.nomerge'; }, btn: 'tut.next.btn', happy: true },
-    { text: 'tut.pocket', target: '#pocketSlot', until: 'pocket', btn: 'tut.next.btn' },
+    { text: function () { return tut.hint && tut.hint.chain >= 2 ? 'tut.drag2' : 'tut.drag.any'; }, drag: true, until: 'move', btn: 'tut.next.btn' },
+    { text: function () { return tut.combo ? 'tut.combo' : 'tut.nocombo'; }, btn: 'tut.next.btn', happy: true },
+    { text: 'tut.pocket', target: '#pocketSlot', btn: 'tut.next.btn' },
     { text: 'tut.map', target: '#bMap', btn: 'tut.done.btn', happy: true }
   ];
-  var tut = { on: false, i: 0, merged: false };
+  var tut = { on: false, i: 0, merged: false, combo: false, hint: null };
   function tutStepNow() { return tut.on ? TUT[tut.i] : null; }
-  function tutStart() { tut.on = true; tut.i = 0; tut.merged = false; tutShow(); }
+  function tutStart() { tut.on = true; tut.i = 0; tut.merged = false; tut.combo = false; tutShow(); }
   function tutShow() {
     var st = TUT[tut.i];
     if (!st) { tutEnd(); return; }
+    if (st.drag) { tut.hint = S.mode === 'slide' ? C.hint(S) : null; if (!tut.hint) { tutAdvance(); return; } }
     var box = $('#tut');
     box.classList.add('on');
     box.classList.toggle('top', st.where !== 'bottom');
@@ -630,50 +679,203 @@
     $('#tutGuide').src = IMG('ui/' + (st.happy ? 'guide-happy' : 'guide'));
     tutPlace();
   }
+  var ARROW = { up: '↑', down: '↓', left: '←', right: '→' }, VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   function tutPlace() {
-    var st = tutStepNow(), ptr = $('#tutPointer'), ring = $('#tutRing');
-    var el = st && st.target && $(st.target);
+    var st = tutStepNow(), ptr = $('#tutPointer'), ring = $('#tutRing'), arrow = $('#tutArrow');
+    var el = st && (st.drag ? tut.hint && grid.children[tut.hint.idx] : st.target && $(st.target));
+    arrow.style.display = 'none'; ptr.classList.remove('dragging');
     if (!el) { ptr.style.display = 'none'; ring.style.display = 'none'; return; }
     var r = el.getBoundingClientRect();
     ring.style.cssText = 'display:block;left:' + (r.left - 4) + 'px;top:' + (r.top - 4) + 'px;width:' + (r.width + 8) + 'px;height:' + (r.height + 8) + 'px';
     ptr.style.display = 'block'; ptr.style.left = (r.left + r.width / 2 - 62) + 'px'; ptr.style.top = (r.top + r.height / 2 - 4) + 'px';
+    if (st.drag) {   // the glove slides one square the way to drag, and an arrow shows the way
+      var v = VEC[tut.hint.dir];
+      ptr.style.setProperty('--dx', v[0] * r.width + 'px'); ptr.style.setProperty('--dy', v[1] * r.height + 'px'); ptr.classList.add('dragging');
+      arrow.textContent = ARROW[tut.hint.dir];
+      arrow.style.cssText = 'display:flex;left:' + (r.left + r.width / 2 + v[0] * r.width * 0.9 - 16) + 'px;top:' + (r.top + r.height / 2 + v[1] * r.height * 0.9 - 16) + 'px';
+    }
   }
   function tutAdvance() { tut.i++; if (tut.i >= TUT.length) tutEnd(); else tutShow(); }
   function tutEvent(name) {
     if (!tut.on) return;
     if (name === 'merge') tut.merged = true;
+    if (name === 'combo') tut.combo = true;
     if (TUT[tut.i].until === name) setTimeout(function () { if (tut.on) tutAdvance(); }, 900);
   }
   function tutEnd() {
     tut.on = false;
-    $('#tut').classList.remove('on'); $('#tutPointer').style.display = 'none'; $('#tutRing').style.display = 'none';
+    $('#tut').classList.remove('on'); $('#tutPointer').style.display = 'none'; $('#tutRing').style.display = 'none'; $('#tutArrow').style.display = 'none';
     if (!S.tutorialDone) { S.tutorialDone = true; save(); }
   }
   $('#tutNext').addEventListener('click', tutAdvance);
   $('#tutSkip').addEventListener('click', tutEnd);
   setInterval(function () { if (tut.on) tutPlace(); }, 300);
-  window.addEventListener('resize', function () { if (tut.on) tutPlace(); setBg(C.bestOnBoard(S)); setMenuBg(); });
+  window.addEventListener('resize', function () { if (tut.on) tutPlace(); setBg(bestOn()); setMenuBg(); });
 
-  // ---------- starting a game ----------
-  function startGame(forceTutorial) {
-    if (S.over || forceTutorial) {
-      var useTut = forceTutorial || !S.tutorialDone;
-      C.newGame(S, rng, { tutorial: useTut });
-      save();
-      show('board');
-      if (useTut) tutStart();
-    } else show('board');
+  // ---------- Slide: dragging on the board ----------
+  var drag = null;
+  function dragDir(dx, dy, size) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < size * 0.25) return null;   // too short: not a drag
+    return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
   }
-  function replay() { C.newGame(S, rng, { tutorial: true }); save(); show('board'); tutStart(); }
+  function dragReset() { if (drag && drag.img) { drag.img.style.transform = ''; drag.img.style.zIndex = ''; } drag = null; }
+  grid.addEventListener('pointerdown', function (e) {
+    if (S.mode !== 'slide' || busy || S.slide.over || e.button > 0) return;
+    var b = e.target.closest('.cell');
+    if (!b || !(S.slide.board[Number(b.dataset.idx)] > 0)) return;
+    drag = { id: e.pointerId, i: Number(b.dataset.idx), x: e.clientX, y: e.clientY, size: b.getBoundingClientRect().width, img: $('img.pc', b) };
+    try { grid.setPointerCapture(e.pointerId); } catch (err) { /* not capturable: the drag still works over the board */ }
+  });
+  grid.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id || !drag.img) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y, lim = drag.size * 0.7;
+    drag.img.style.zIndex = 6;
+    drag.img.style.transform = 'translate(' + Math.max(-lim, Math.min(lim, dx)) + 'px,' + Math.max(-lim, Math.min(lim, dy)) + 'px) scale(1.1)';
+  });
+  grid.addEventListener('pointerup', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var d = drag, dir = dragDir(e.clientX - d.x, e.clientY - d.y, d.size);
+    dragReset();
+    if (dir) moveSlide(d.i, dir);
+  });
+  grid.addEventListener('pointercancel', dragReset);
+  function moveSlide(i, dir) {
+    var before = S.slide.board.slice(), r = C.slide(S, i, dir, rng);
+    if (r.ok) handleSlide(r.events, before);    // a drag that moves nothing is silently free
+  }
+
+  // The pocket is dragged onto the board in Slide: a ghost follows the finger, and where it lands is the target.
+  var pdrag = null;
+  $('#pocketSlot').addEventListener('pointerdown', function (e) {
+    if (S.mode !== 'slide' || busy || S.slide.over || e.button > 0) return;
+    if (S.slide.pocket === null) { toast(T('board.pocket.empty')); return; }
+    var ghost = pieceImg(S.slide.pocket, 'dragghost');
+    document.body.append(ghost);
+    pdrag = { id: e.pointerId, ghost: ghost, x: e.clientX, y: e.clientY, moved: false };
+    ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
+    try { $('#pocketSlot').setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  $('#pocketSlot').addEventListener('pointermove', function (e) {
+    if (!pdrag || e.pointerId !== pdrag.id) return;
+    if (Math.hypot(e.clientX - pdrag.x, e.clientY - pdrag.y) > 8) pdrag.moved = true;
+    pdrag.ghost.style.left = e.clientX + 'px'; pdrag.ghost.style.top = e.clientY + 'px';
+  });
+  function pocketDrop(e) {
+    if (!pdrag || e.pointerId !== pdrag.id) return;
+    var d = pdrag; pdrag = null; d.ghost.remove();
+    if (e.type === 'pointercancel') return;
+    if (!d.moved) { toast(T('board.pocketing.slide')); return; }
+    var c = document.elementFromPoint(e.clientX, e.clientY), cell = c && c.closest && c.closest('#grid .cell');
+    if (!cell) return;
+    var p = S.slide.pocket, before = S.slide.board.slice(), r = C.slidePlace(S, Number(cell.dataset.idx), rng);
+    if (!r.ok) { Snd.sfx('sfx-error'); toast(r.reason === 'closed' ? T('board.locked.slide') : r.reason === 'taken' ? T('board.taken') : T('board.target.' + p)); return; }
+    handleSlide(r.events, before);
+  }
+  $('#pocketSlot').addEventListener('pointerup', pocketDrop);
+  $('#pocketSlot').addEventListener('pointercancel', pocketDrop);
+
+  // Show a Slide move: the creatures slide (springy), then the merges, then the eggs hatch. The rules have
+  // already run; this only replays them in three pictures, so a reload in the middle loses nothing.
+  function handleSlide(events, before) {
+    var tok = ++animTok, g = S.slide, A = before.slice(), arrive = {}, merges = [], eras = [], hatches = {}, over = null, moved = false, born, combo = false;
+    var fxr = $('#fx').getBoundingClientRect();
+    busy = true;
+    events.forEach(function (e) {
+      if (e.type === 'move') {
+        A[e.to] = A[e.from]; A[e.from] = 0; moved = true;
+        var a = cellCenter(e.from, fxr), z = cellCenter(e.to, fxr);
+        arrive[e.to] = { dx: a.x - z.x, dy: a.y - z.y };
+      }
+      else if (e.type === 'place') { A[e.idx] = e.level; born = e.idx; Snd.sfx('sfx-place'); }
+      else if (e.type === 'meteor') { A[e.idx] = 0; Snd.sfx('sfx-meteor'); burst(e.idx); }
+      else if (e.type === 'mutation') { A[e.idx]++; Snd.sfx('sfx-mutation'); burst(e.idx); }
+      else if (e.type === 'merge') merges.push(e);
+      else if (e.type === 'combo') combo = true;
+      else if (e.type === 'hatch') hatches[e.idx] = true;
+      else if (e.type === 'era') eras.push(e);
+      else if (e.type === 'over') over = e;
+      else if (e.type === 'dna') setTimeout(function () { toast(T('game.dna', { n: e.n }), true); }, 500);
+      else if (e.type === 'gift') setTimeout(function () { toast(T('game.gift'), true); }, 900);
+    });
+    if (moved) Snd.sfx('sfx-slide');
+    var pre = g.board.slice();
+    for (var k in hatches) pre[k] = 0;
+    renderBoard({ board: A, arrive: arrive, born: born, noEggs: true });
+    var t1 = moved ? 360 : 90, t2 = t1;
+    if (merges.length) {
+      t2 = t1 + 420 + merges.length * 340;
+      setTimeout(function () {
+        if (tok !== animTok) return;
+        var grew = mergeFx(merges);
+        renderBoard({ board: pre, grew: grew, noEggs: true });
+      }, t1);
+    }
+    setTimeout(function () {
+      if (tok !== animTok) return;
+      var n = Object.keys(hatches).length;
+      if (n) Snd.sfx('sfx-place');
+      renderBoard({ hatch: hatches });
+      setBg(bestOn()); noticeOpening(); save();
+      busy = false;
+      if (moved) tutEvent('move');
+      if (born !== undefined || events.some(function (e) { return e.type === 'meteor' || e.type === 'mutation'; })) tutEvent('move');
+      if (merges.length) tutEvent('merge');
+      if (combo) tutEvent('combo');
+      eras.forEach(function (e) { enqueue(function (done) { eraWin(e, done); }); });
+      if (over) { if (tut.on) tutEnd(); setTimeout(function () { enqueue(function (done) { resultsWin(over.last, done); }); }, 400); }
+    }, t2);
+    save();
+  }
+
+  // ---------- choosing a mode, the Drop introduction, starting a game ----------
+  function modeWin() {
+    openWin(T('mode.title'), function (b, api) {
+      ['slide', 'drop'].forEach(function (m) {
+        var g = C.game(S, m);
+        b.append(h('button', { class: 'modecard ' + m + (S.mode === m ? ' last' : ''), 'data-mode': m, title: T('mode.' + m), onclick: function () {
+          api.close(); S.mode = m; save(); startGame(false);
+        } }, h('b', { class: 'fred', text: T('mode.' + m) }), h('span', { text: T('mode.' + m + '.desc') }),
+        h('i', { text: g.over ? T('mode.best', { n: g.best }) : T('mode.running', { n: g.score }) })));
+      });
+    }, 'modes');
+  }
+  function dropIntro() {
+    S.dropIntroDone = true; save();
+    var step = 1;
+    var w = openWin(T('drop.title'), function (b) {
+      function draw() {
+        b.textContent = '';
+        b.append(h('p', { class: 'center step', text: T('drop.step', { n: step }) }), h('p', { class: 'center', text: T('drop.' + step) }),
+          actions(pillBtn('green', T(step < 3 ? 'tut.next.btn' : 'drop.go'), function () { if (step < 3) { step++; draw(); } else w.close(); }, 'sm')));
+      }
+      draw();
+    }, 'modal');
+  }
+  function startGame(forceTut) {
+    var g = G();
+    if (S.mode === 'slide') {
+      if (g.over || forceTut) {
+        var useTut = forceTut || !S.tutorialDone;
+        C.newSlide(S, rng, { tutorial: useTut });
+        save(); show('board');
+        if (useTut) tutStart();
+      } else show('board');
+    } else {
+      if (g.over) { C.newGame(S, rng); save(); }
+      show('board');
+      if (!S.dropIntroDone) dropIntro();
+    }
+  }
+  function replay() { S.mode = 'slide'; startGame(true); }
 
   // ---------- wiring ----------
-  $('#mPlay').addEventListener('click', function () { startGame(false); });
+  $('#mPlay').addEventListener('click', modeWin);
   $('#mMap').addEventListener('click', function () { show('map'); });
   $('#mSet').addEventListener('click', settingsWin);
   $('#bMenu').addEventListener('click', function () { show('menu'); });
   $('#bMap').addEventListener('click', function () { show('map'); });
   $('#mMenu').addEventListener('click', function () { show('menu'); });
-  $('#mGo').addEventListener('click', function () { startGame(false); });
+  $('#mGo').addEventListener('click', modeWin);
   window.addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
 
@@ -683,6 +885,6 @@
 
   applyI18n();
   C.tick(S, now());
-  lastOpen = C.openCount(S);
+  resetOpen();
   show('menu');
 })();
