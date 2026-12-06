@@ -1,0 +1,866 @@
+{
+ "audio": [
+  "jingle-new-era",
+  "jingle-results",
+  "music-board",
+  "music-map",
+  "sfx-button",
+  "sfx-buy",
+  "sfx-collect",
+  "sfx-combo",
+  "sfx-error",
+  "sfx-grow",
+  "sfx-grown",
+  "sfx-merge",
+  "sfx-meteor",
+  "sfx-mutation",
+  "sfx-place",
+  "sfx-pocket",
+  "sfx-unlock",
+  "sfx-window"
+ ],
+ "images": {
+  "board/cell": {
+   "bytes": 14818,
+   "h": 192,
+   "src": "assets/img/board/cell.webp",
+   "w": 192
+  },
+  "board/cell-locked": {
+   "bytes": 8154,
+   "h": 192,
+   "src": "assets/img/board/cell-locked.webp",
+   "w": 192
+  },
+  "board/deep-sea": {
+   "bytes": 63032,
+   "h": 2340,
+   "src": "assets/img/board/deep-sea.webp",
+   "w": 1080
+  },
+  "board/deep-sea-wide": {
+   "bytes": 79340,
+   "h": 1440,
+   "src": "assets/img/board/deep-sea-wide.webp",
+   "w": 2560
+  },
+  "board/jungle": {
+   "bytes": 89428,
+   "h": 2340,
+   "src": "assets/img/board/jungle.webp",
+   "w": 1080
+  },
+  "board/jungle-wide": {
+   "bytes": 115498,
+   "h": 1440,
+   "src": "assets/img/board/jungle-wide.webp",
+   "w": 2560
+  },
+  "board/meteor": {
+   "bytes": 16780,
+   "h": 256,
+   "src": "assets/img/board/meteor.webp",
+   "w": 256
+  },
+  "board/mutation": {
+   "bytes": 15288,
+   "h": 256,
+   "src": "assets/img/board/mutation.webp",
+   "w": 256
+  },
+  "board/pocket": {
+   "bytes": 15090,
+   "h": 256,
+   "src": "assets/img/board/pocket.webp",
+   "w": 256
+  },
+  "board/reef": {
+   "bytes": 106900,
+   "h": 2340,
+   "src": "assets/img/board/reef.webp",
+   "w": 1080
+  },
+  "board/reef-wide": {
+   "bytes": 139516,
+   "h": 1440,
+   "src": "assets/img/board/reef-wide.webp",
+   "w": 2560
+  },
+  "board/savanna": {
+   "bytes": 70460,
+   "h": 2340,
+   "src": "assets/img/board/savanna.webp",
+   "w": 1080
+  },
+  "board/savanna-wide": {
+   "bytes": 83690,
+   "h": 1440,
+   "src": "assets/img/board/savanna-wide.webp",
+   "w": 2560
+  },
+  "board/shore": {
+   "bytes": 76898,
+   "h": 2340,
+   "src": "assets/img/board/shore.webp",
+   "w": 1080
+  },
+  "board/shore-wide": {
+   "bytes": 112414,
+   "h": 1440,
+   "src": "assets/img/board/shore-wide.webp",
+   "w": 2560
+  },
+  "board/space": {
+   "bytes": 61040,
+   "h": 2340,
+   "src": "assets/img/board/space.webp",
+   "w": 1080
+  },
+  "board/space-wide": {
+   "bytes": 71906,
+   "h": 1440,
+   "src": "assets/img/board/space-wide.webp",
+   "w": 2560
+  },
+  "board/town": {
+   "bytes": 96846,
+   "h": 2340,
+   "src": "assets/img/board/town.webp",
+   "w": 1080
+  },
+  "board/town-wide": {
+   "bytes": 145354,
+   "h": 1440,
+   "src": "assets/img/board/town-wide.webp",
+   "w": 2560
+  },
+  "creatures/01": {
+   "bytes": 12746,
+   "h": 256,
+   "src": "assets/img/creatures/01.webp",
+   "w": 256
+  },
+  "creatures/02": {
+   "bytes": 11542,
+   "h": 256,
+   "src": "assets/img/creatures/02.webp",
+   "w": 256
+  },
+  "creatures/03": {
+   "bytes": 15958,
+   "h": 256,
+   "src": "assets/img/creatures/03.webp",
+   "w": 256
+  },
+  "creatures/04": {
+   "bytes": 7332,
+   "h": 256,
+   "placeholder": true,
+   "src": "assets/img/creatures/04.webp",
+   "w": 256
+  },
+  "creatures/05": {
+   "bytes": 13390,
+   "h": 256,
+   "src": "assets/img/creatures/05.webp",
+   "w": 256
+  },
+  "creatures/06": {
+   "bytes": 14946,
+   "h": 256,
+   "src": "assets/img/creatures/06.webp",
+   "w": 256
+  },
+  "creatures/07": {
+   "bytes": 12966,
+   "h": 256,
+   "src": "assets/img/creatures/07.webp",
+   "w": 256
+  },
+  "creatures/08": {
+   "bytes": 14360,
+   "h": 256,
+   "src": "assets/img/creatures/08.webp",
+   "w": 256
+  },
+  "creatures/09": {
+   "bytes": 13692,
+   "h": 256,
+   "src": "assets/img/creatures/09.webp",
+   "w": 256
+  },
+  "creatures/10": {
+   "bytes": 13864,
+   "h": 256,
+   "src": "assets/img/creatures/10.webp",
+   "w": 256
+  },
+  "creatures/11": {
+   "bytes": 7444,
+   "h": 256,
+   "placeholder": true,
+   "src": "assets/img/creatures/11.webp",
+   "w": 256
+  },
+  "creatures/12": {
+   "bytes": 12116,
+   "h": 256,
+   "src": "assets/img/creatures/12.webp",
+   "w": 256
+  },
+  "creatures/13": {
+   "bytes": 15192,
+   "h": 256,
+   "src": "assets/img/creatures/13.webp",
+   "w": 256
+  },
+  "creatures/14": {
+   "bytes": 12728,
+   "h": 256,
+   "src": "assets/img/creatures/14.webp",
+   "w": 256
+  },
+  "creatures/15": {
+   "bytes": 19932,
+   "h": 256,
+   "src": "assets/img/creatures/15.webp",
+   "w": 256
+  },
+  "creatures/16": {
+   "bytes": 12520,
+   "h": 256,
+   "src": "assets/img/creatures/16.webp",
+   "w": 256
+  },
+  "creatures/17": {
+   "bytes": 14138,
+   "h": 256,
+   "src": "assets/img/creatures/17.webp",
+   "w": 256
+  },
+  "creatures/18": {
+   "bytes": 12896,
+   "h": 256,
+   "src": "assets/img/creatures/18.webp",
+   "w": 256
+  },
+  "creatures/19": {
+   "bytes": 7878,
+   "h": 256,
+   "placeholder": true,
+   "src": "assets/img/creatures/19.webp",
+   "w": 256
+  },
+  "creatures/20": {
+   "bytes": 18198,
+   "h": 256,
+   "src": "assets/img/creatures/20.webp",
+   "w": 256
+  },
+  "creatures/21": {
+   "bytes": 20118,
+   "h": 256,
+   "src": "assets/img/creatures/21.webp",
+   "w": 256
+  },
+  "creatures/22": {
+   "bytes": 12556,
+   "h": 256,
+   "src": "assets/img/creatures/22.webp",
+   "w": 256
+  },
+  "creatures/23": {
+   "bytes": 15922,
+   "h": 256,
+   "src": "assets/img/creatures/23.webp",
+   "w": 256
+  },
+  "creatures/24": {
+   "bytes": 15342,
+   "h": 256,
+   "src": "assets/img/creatures/24.webp",
+   "w": 256
+  },
+  "creatures/25": {
+   "bytes": 14674,
+   "h": 256,
+   "src": "assets/img/creatures/25.webp",
+   "w": 256
+  },
+  "creatures/26": {
+   "bytes": 15342,
+   "h": 256,
+   "src": "assets/img/creatures/26.webp",
+   "w": 256
+  },
+  "creatures/27": {
+   "bytes": 13328,
+   "h": 256,
+   "src": "assets/img/creatures/27.webp",
+   "w": 256
+  },
+  "creatures/28": {
+   "bytes": 14050,
+   "h": 256,
+   "src": "assets/img/creatures/28.webp",
+   "w": 256
+  },
+  "creatures/29": {
+   "bytes": 8268,
+   "h": 256,
+   "placeholder": true,
+   "src": "assets/img/creatures/29.webp",
+   "w": 256
+  },
+  "creatures/30": {
+   "bytes": 14166,
+   "h": 256,
+   "src": "assets/img/creatures/30.webp",
+   "w": 256
+  },
+  "creatures/31": {
+   "bytes": 13540,
+   "h": 256,
+   "src": "assets/img/creatures/31.webp",
+   "w": 256
+  },
+  "creatures/32": {
+   "bytes": 8314,
+   "h": 256,
+   "placeholder": true,
+   "src": "assets/img/creatures/32.webp",
+   "w": 256
+  },
+  "creatures/33": {
+   "bytes": 16878,
+   "h": 256,
+   "src": "assets/img/creatures/33.webp",
+   "w": 256
+  },
+  "creatures/34": {
+   "bytes": 8014,
+   "h": 256,
+   "placeholder": true,
+   "src": "assets/img/creatures/34.webp",
+   "w": 256
+  },
+  "creatures/35": {
+   "bytes": 8494,
+   "h": 256,
+   "placeholder": true,
+   "src": "assets/img/creatures/35.webp",
+   "w": 256
+  },
+  "fx/bubbles": {
+   "bytes": 21084,
+   "h": 256,
+   "src": "assets/img/fx/bubbles.webp",
+   "w": 256
+  },
+  "fx/pop": {
+   "bytes": 79690,
+   "h": 512,
+   "src": "assets/img/fx/pop.webp",
+   "w": 512
+  },
+  "fx/rays": {
+   "bytes": 96726,
+   "h": 1024,
+   "src": "assets/img/fx/rays.webp",
+   "w": 1024
+  },
+  "fx/sparkle": {
+   "bytes": 5066,
+   "h": 128,
+   "src": "assets/img/fx/sparkle.webp",
+   "w": 128
+  },
+  "habitats/01": {
+   "bytes": 27830,
+   "h": 320,
+   "src": "assets/img/habitats/01.webp",
+   "w": 320
+  },
+  "habitats/02": {
+   "bytes": 25542,
+   "h": 320,
+   "src": "assets/img/habitats/02.webp",
+   "w": 320
+  },
+  "habitats/03": {
+   "bytes": 31920,
+   "h": 320,
+   "src": "assets/img/habitats/03.webp",
+   "w": 320
+  },
+  "habitats/04": {
+   "bytes": 7028,
+   "h": 320,
+   "placeholder": true,
+   "src": "assets/img/habitats/04.webp",
+   "w": 320
+  },
+  "habitats/05": {
+   "bytes": 35800,
+   "h": 320,
+   "src": "assets/img/habitats/05.webp",
+   "w": 320
+  },
+  "habitats/06": {
+   "bytes": 22072,
+   "h": 320,
+   "src": "assets/img/habitats/06.webp",
+   "w": 320
+  },
+  "habitats/07": {
+   "bytes": 24436,
+   "h": 320,
+   "src": "assets/img/habitats/07.webp",
+   "w": 320
+  },
+  "habitats/08": {
+   "bytes": 24388,
+   "h": 320,
+   "src": "assets/img/habitats/08.webp",
+   "w": 320
+  },
+  "habitats/09": {
+   "bytes": 27752,
+   "h": 320,
+   "src": "assets/img/habitats/09.webp",
+   "w": 320
+  },
+  "habitats/10": {
+   "bytes": 22112,
+   "h": 320,
+   "src": "assets/img/habitats/10.webp",
+   "w": 320
+  },
+  "habitats/11": {
+   "bytes": 7288,
+   "h": 320,
+   "placeholder": true,
+   "src": "assets/img/habitats/11.webp",
+   "w": 320
+  },
+  "habitats/12": {
+   "bytes": 24010,
+   "h": 320,
+   "src": "assets/img/habitats/12.webp",
+   "w": 320
+  },
+  "habitats/13": {
+   "bytes": 20980,
+   "h": 320,
+   "src": "assets/img/habitats/13.webp",
+   "w": 320
+  },
+  "habitats/14": {
+   "bytes": 25388,
+   "h": 320,
+   "src": "assets/img/habitats/14.webp",
+   "w": 320
+  },
+  "habitats/15": {
+   "bytes": 31890,
+   "h": 320,
+   "src": "assets/img/habitats/15.webp",
+   "w": 320
+  },
+  "habitats/16": {
+   "bytes": 22652,
+   "h": 320,
+   "src": "assets/img/habitats/16.webp",
+   "w": 320
+  },
+  "habitats/17": {
+   "bytes": 18980,
+   "h": 320,
+   "src": "assets/img/habitats/17.webp",
+   "w": 320
+  },
+  "habitats/18": {
+   "bytes": 24434,
+   "h": 320,
+   "src": "assets/img/habitats/18.webp",
+   "w": 320
+  },
+  "habitats/19": {
+   "bytes": 7568,
+   "h": 320,
+   "placeholder": true,
+   "src": "assets/img/habitats/19.webp",
+   "w": 320
+  },
+  "habitats/20": {
+   "bytes": 21932,
+   "h": 320,
+   "src": "assets/img/habitats/20.webp",
+   "w": 320
+  },
+  "habitats/21": {
+   "bytes": 26180,
+   "h": 320,
+   "src": "assets/img/habitats/21.webp",
+   "w": 320
+  },
+  "habitats/22": {
+   "bytes": 24136,
+   "h": 320,
+   "src": "assets/img/habitats/22.webp",
+   "w": 320
+  },
+  "habitats/23": {
+   "bytes": 32654,
+   "h": 320,
+   "src": "assets/img/habitats/23.webp",
+   "w": 320
+  },
+  "habitats/24": {
+   "bytes": 29338,
+   "h": 320,
+   "src": "assets/img/habitats/24.webp",
+   "w": 320
+  },
+  "habitats/25": {
+   "bytes": 24666,
+   "h": 320,
+   "src": "assets/img/habitats/25.webp",
+   "w": 320
+  },
+  "habitats/26": {
+   "bytes": 21222,
+   "h": 320,
+   "src": "assets/img/habitats/26.webp",
+   "w": 320
+  },
+  "habitats/27": {
+   "bytes": 21938,
+   "h": 320,
+   "src": "assets/img/habitats/27.webp",
+   "w": 320
+  },
+  "habitats/28": {
+   "bytes": 26526,
+   "h": 320,
+   "src": "assets/img/habitats/28.webp",
+   "w": 320
+  },
+  "habitats/29": {
+   "bytes": 8036,
+   "h": 320,
+   "placeholder": true,
+   "src": "assets/img/habitats/29.webp",
+   "w": 320
+  },
+  "habitats/30": {
+   "bytes": 27448,
+   "h": 320,
+   "src": "assets/img/habitats/30.webp",
+   "w": 320
+  },
+  "habitats/31": {
+   "bytes": 26202,
+   "h": 320,
+   "src": "assets/img/habitats/31.webp",
+   "w": 320
+  },
+  "habitats/32": {
+   "bytes": 8174,
+   "h": 320,
+   "placeholder": true,
+   "src": "assets/img/habitats/32.webp",
+   "w": 320
+  },
+  "habitats/33": {
+   "bytes": 25560,
+   "h": 320,
+   "src": "assets/img/habitats/33.webp",
+   "w": 320
+  },
+  "habitats/34": {
+   "bytes": 7890,
+   "h": 320,
+   "placeholder": true,
+   "src": "assets/img/habitats/34.webp",
+   "w": 320
+  },
+  "habitats/35": {
+   "bytes": 8154,
+   "h": 320,
+   "placeholder": true,
+   "src": "assets/img/habitats/35.webp",
+   "w": 320
+  },
+  "map/cloud-1": {
+   "bytes": 12276,
+   "h": 256,
+   "src": "assets/img/map/cloud-1.webp",
+   "w": 512
+  },
+  "map/cloud-2": {
+   "bytes": 16768,
+   "h": 256,
+   "src": "assets/img/map/cloud-2.webp",
+   "w": 512
+  },
+  "map/cloud-3": {
+   "bytes": 16766,
+   "h": 256,
+   "src": "assets/img/map/cloud-3.webp",
+   "w": 512
+  },
+  "map/habitat-growing": {
+   "bytes": 22798,
+   "h": 256,
+   "src": "assets/img/map/habitat-growing.webp",
+   "w": 256
+  },
+  "map/mist": {
+   "bytes": 23510,
+   "h": 256,
+   "src": "assets/img/map/mist.webp",
+   "w": 512
+  },
+  "map/panorama": {
+   "bytes": 561370,
+   "h": 1024,
+   "src": "assets/img/map/panorama.webp",
+   "w": 3072
+  },
+  "menu/cast": {
+   "bytes": 91840,
+   "h": 512,
+   "src": "assets/img/menu/cast.webp",
+   "w": 1024
+  },
+  "menu/menu": {
+   "bytes": 92618,
+   "h": 2340,
+   "src": "assets/img/menu/menu.webp",
+   "w": 1080
+  },
+  "menu/menu-wide": {
+   "bytes": 111482,
+   "h": 1440,
+   "src": "assets/img/menu/menu-wide.webp",
+   "w": 2560
+  },
+  "ui/app-icon": {
+   "bytes": 30372,
+   "h": 512,
+   "src": "assets/img/ui/app-icon.webp",
+   "w": 512
+  },
+  "ui/bar": {
+   "bytes": 4826,
+   "h": 96,
+   "src": "assets/img/ui/bar.webp",
+   "w": 512
+  },
+  "ui/btn-back": {
+   "bytes": 8366,
+   "h": 192,
+   "src": "assets/img/ui/btn-back.webp",
+   "w": 192
+  },
+  "ui/btn-close": {
+   "bytes": 7932,
+   "h": 192,
+   "src": "assets/img/ui/btn-close.webp",
+   "w": 192
+  },
+  "ui/btn-grow": {
+   "bytes": 13052,
+   "h": 192,
+   "src": "assets/img/ui/btn-grow.webp",
+   "w": 192
+  },
+  "ui/btn-help": {
+   "bytes": 8422,
+   "h": 192,
+   "src": "assets/img/ui/btn-help.webp",
+   "w": 192
+  },
+  "ui/btn-info": {
+   "bytes": 8232,
+   "h": 192,
+   "src": "assets/img/ui/btn-info.webp",
+   "w": 192
+  },
+  "ui/btn-map": {
+   "bytes": 8262,
+   "h": 192,
+   "src": "assets/img/ui/btn-map.webp",
+   "w": 192
+  },
+  "ui/btn-menu": {
+   "bytes": 7830,
+   "h": 192,
+   "src": "assets/img/ui/btn-menu.webp",
+   "w": 192
+  },
+  "ui/btn-music": {
+   "bytes": 8564,
+   "h": 192,
+   "src": "assets/img/ui/btn-music.webp",
+   "w": 192
+  },
+  "ui/btn-ok": {
+   "bytes": 8776,
+   "h": 192,
+   "src": "assets/img/ui/btn-ok.webp",
+   "w": 192
+  },
+  "ui/btn-play": {
+   "bytes": 8316,
+   "h": 192,
+   "src": "assets/img/ui/btn-play.webp",
+   "w": 192
+  },
+  "ui/btn-plus": {
+   "bytes": 8430,
+   "h": 192,
+   "src": "assets/img/ui/btn-plus.webp",
+   "w": 192
+  },
+  "ui/btn-restart": {
+   "bytes": 8924,
+   "h": 192,
+   "src": "assets/img/ui/btn-restart.webp",
+   "w": 192
+  },
+  "ui/btn-settings": {
+   "bytes": 7862,
+   "h": 192,
+   "src": "assets/img/ui/btn-settings.webp",
+   "w": 192
+  },
+  "ui/btn-shop": {
+   "bytes": 12690,
+   "h": 192,
+   "src": "assets/img/ui/btn-shop.webp",
+   "w": 192
+  },
+  "ui/btn-sound": {
+   "bytes": 8834,
+   "h": 192,
+   "src": "assets/img/ui/btn-sound.webp",
+   "w": 192
+  },
+  "ui/guide": {
+   "bytes": 54262,
+   "h": 640,
+   "src": "assets/img/ui/guide.webp",
+   "w": 640
+  },
+  "ui/guide-happy": {
+   "bytes": 52180,
+   "h": 640,
+   "src": "assets/img/ui/guide-happy.webp",
+   "w": 640
+  },
+  "ui/icon-clock": {
+   "bytes": 7268,
+   "h": 128,
+   "src": "assets/img/ui/icon-clock.webp",
+   "w": 128
+  },
+  "ui/icon-dna": {
+   "bytes": 6716,
+   "h": 128,
+   "src": "assets/img/ui/icon-dna.webp",
+   "w": 128
+  },
+  "ui/icon-food": {
+   "bytes": 5968,
+   "h": 128,
+   "src": "assets/img/ui/icon-food.webp",
+   "w": 128
+  },
+  "ui/icon-knowledge": {
+   "bytes": 4862,
+   "h": 128,
+   "src": "assets/img/ui/icon-knowledge.webp",
+   "w": 128
+  },
+  "ui/icon-lock": {
+   "bytes": 6288,
+   "h": 128,
+   "src": "assets/img/ui/icon-lock.webp",
+   "w": 128
+  },
+  "ui/icon-star": {
+   "bytes": 5626,
+   "h": 128,
+   "src": "assets/img/ui/icon-star.webp",
+   "w": 128
+  },
+  "ui/icon-trophy": {
+   "bytes": 6060,
+   "h": 128,
+   "src": "assets/img/ui/icon-trophy.webp",
+   "w": 128
+  },
+  "ui/logo": {
+   "bytes": 49492,
+   "h": 512,
+   "src": "assets/img/ui/logo.webp",
+   "w": 1024
+  },
+  "ui/pill-blue": {
+   "bytes": 15524,
+   "h": 192,
+   "src": "assets/img/ui/pill-blue.webp",
+   "w": 512
+  },
+  "ui/pill-green": {
+   "bytes": 15454,
+   "h": 192,
+   "src": "assets/img/ui/pill-green.webp",
+   "w": 512
+  },
+  "ui/pill-red": {
+   "bytes": 14192,
+   "h": 192,
+   "src": "assets/img/ui/pill-red.webp",
+   "w": 512
+  },
+  "ui/pill-yellow": {
+   "bytes": 14958,
+   "h": 192,
+   "src": "assets/img/ui/pill-yellow.webp",
+   "w": 512
+  },
+  "ui/pointer": {
+   "bytes": 11590,
+   "h": 256,
+   "src": "assets/img/ui/pointer.webp",
+   "w": 256
+  },
+  "ui/switch-off": {
+   "bytes": 5862,
+   "h": 128,
+   "src": "assets/img/ui/switch-off.webp",
+   "w": 256
+  },
+  "ui/switch-on": {
+   "bytes": 7484,
+   "h": 128,
+   "src": "assets/img/ui/switch-on.webp",
+   "w": 256
+  },
+  "ui/tag": {
+   "bytes": 3900,
+   "h": 128,
+   "src": "assets/img/ui/tag.webp",
+   "w": 256
+  },
+  "ui/window": {
+   "bytes": 35800,
+   "h": 640,
+   "src": "assets/img/ui/window.webp",
+   "w": 640
+  }
+ }
+}
