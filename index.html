@@ -47,6 +47,7 @@ h1, h2, h3, .fred { font-family: Fredoka, Nunito, sans-serif; font-weight: 600; 
 
 /* menu */
 #menu { background: #2a8fb0; }
+#menu .beta { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(92%, 520px); margin: 0; padding: 8px 14px; border-radius: 14px; background: rgba(0, 0, 0, .55); color: #fff; font: 600 13px/1.35 Nunito, sans-serif; text-align: center; z-index: 3; }
 #menu .menubox { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; }
 #menu .logo { width: min(86vw, 420px, 52vh); }
 #menu .cast { width: min(92vw, 520px, 44vh); margin: -6px 0 6px; filter: drop-shadow(0 6px 8px rgba(0,0,0,.25)); }
@@ -238,6 +239,7 @@ h1, h2, h3, .fred { font-family: Fredoka, Nunito, sans-serif; font-weight: 600; 
         <button class="pillbtn yellow" id="mSet" data-i18n="menu.settings" data-i18n-title="menu.settings"></button>
       </div>
     </div>
+    <p class="beta" data-i18n="menu.beta"></p>
   </section>
 
   <section id="board" class="screen">
