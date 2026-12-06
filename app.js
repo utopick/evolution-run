@@ -248,16 +248,21 @@
   })();
 
   var grid = $('#grid');
-  grid.style.setProperty('--n', C.SIZE);
   for (var gi = 0; gi < C.CELLS; gi++) grid.append(h('button', { class: 'cell', 'data-idx': gi, title: '' }));
 
   function renderBoard(anim) {
     anim = anim || {};
     var g = G(), slideMode = S.mode === 'slide', board = anim.board || g.board;
     $('#board').classList.toggle('slide', slideMode);
+    // keep only the rows and columns that hold an open square, so a small board fills the screen
+    var rows = {}, cols = {};
+    for (var oi = 0; oi < C.CELLS; oi++) if (C.isOpen(S, oi, S.mode)) { rows[Math.floor(oi / C.SIZE)] = 1; cols[oi % C.SIZE] = 1; }
+    grid.style.setProperty('--rows', Object.keys(rows).length || C.SIZE);
+    grid.style.setProperty('--cols', Object.keys(cols).length || C.SIZE);
     $$('.cell', grid).forEach(function (cell, i) {
       var open = C.isOpen(S, i, S.mode), v = board[i], img = $('img.pc', cell), egg = $('.egg', cell);
       cell.classList.toggle('locked', !open);
+      cell.classList.toggle('out', !rows[Math.floor(i / C.SIZE)] || !cols[i % C.SIZE]);
       cell.classList.toggle('free', open && !v);
       var eggs = anim.eggs || (anim.noEggs || !slideMode ? [] : g.eggs.map(function (e, k) { return { idx: e, level: g.eggLv[k] }; }));
       var want = 0; eggs.forEach(function (e) { if (e.idx === i && !v && open) want = e.level; });   // never on a closed square

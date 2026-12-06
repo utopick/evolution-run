@@ -492,8 +492,11 @@ class T(unittest.TestCase):
         self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid .egg")), 2)
         g = D.find_element(By.ID, "grid").rect
         self.assertLessEqual(g["x"] + g["width"], 390); self.assertLessEqual(g["y"] + g["height"], 844)
-        self.cell(0).click()                                                    # a closed square explains itself
-        self.wait(lambda: any("habitat" in t.text for t in D.find_elements(By.CSS_SELECTOR, ".toast")))
+        # only the rows and columns with an open square show, zoomed to fill the width
+        self.assertFalse(self.cell(0).is_displayed())
+        self.assertEqual(len([c for c in D.find_elements(By.CSS_SELECTOR, "#grid .cell") if c.is_displayed()]), 9)
+        self.assertGreater(g["width"], 340)
+        self.assertEqual(D.find_element(By.ID, "bubbles").value_of_css_property("pointer-events"), "none")
 
     def test_12_a_mouse_drag_slides_and_merges(self):
         self.slide_game({18: 1, 30: 1, 31: 1})
@@ -534,7 +537,7 @@ class T(unittest.TestCase):
         self.slide_game({25: 1, 24: 2})
         before = self.save()["slide"]
         self.drag(24, 8, 0)                               # shorter than a quarter of a square
-        self.drag(25, 90, 0)                              # nothing moves: the edge of the open squares
+        self.drag(25, 50, 0)                              # nothing moves: the edge of the open squares
         time.sleep(0.8)
         self.assertEqual(self.save()["slide"], before)
         self.drag(25, -0, 90)                             # down: now it moves
