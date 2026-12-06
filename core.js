@@ -66,7 +66,7 @@
 
   // ---------- state ----------
   function slideDefaults() {
-    return { board: new Array(CELLS).fill(0), eggs: [], pocket: null, score: 0, best: 0, placed: 0, over: true, last: null, run: { know: 0, dna: 0 } };
+    return { board: new Array(CELLS).fill(0), eggs: [], eggLv: [], pocket: null, score: 0, best: 0, placed: 0, over: true, last: null, run: { know: 0, dna: 0 } };
   }
   function defaults() {
     return {
@@ -316,14 +316,32 @@
   function planEggs(s, rng, ev) {
     var g = s.slide, n = openCount(s, 'slide') >= EGGS_MORE_AT ? EGGS_MORE : EGGS_BASE;
     g.eggs = pickSome(slideFree(s), n, rng);
-    ev.push({ type: 'eggs', eggs: g.eggs.slice() });
+    g.eggLv = g.eggs.map(function () { return drawCreature(s, rng); });   // what will hatch is known (and shown) in advance
+    ev.push({ type: 'eggs', eggs: g.eggs.slice(), levels: g.eggLv.slice() });
   }
+  // An egg whose square got taken moves to another empty square that has no egg, before anything hatches.
+  function moveEggs(s, rng, ev) {
+    var g = s.slide, o = openSet(s, 'slide');
+    g.eggs.forEach(function (e, i) {
+      if (o[e] && !g.board[e]) return;
+      var f = slideFree(s).filter(function (c) { return g.eggs.indexOf(c) < 0; });
+      if (!f.length) { g.eggs[i] = -1; return; }
+      var to = f[Math.floor(rng() * f.length)];
+      ev.push({ type: 'eggmove', from: e, to: to, level: g.eggLv[i] });
+      g.eggs[i] = to;
+    });
+    g.eggLv = g.eggLv.filter(function (l, i) { return g.eggs[i] >= 0; });
+    g.eggs = g.eggs.filter(function (e) { return e >= 0; });
+  }
+  // Returns the squares that hatched. A missing level (an egg set by hand) is drawn now.
   function hatch(s, rng, ev) {
-    var g = s.slide, o = openSet(s, 'slide'), lost = [];
-    var put = function (i, moved) { var l = drawCreature(s, rng); g.board[i] = l; ev.push({ type: 'hatch', idx: i, level: l, moved: moved }); };
-    g.eggs.forEach(function (e) { if (o[e] && !g.board[e]) put(e, false); else lost.push(e); });
-    lost.forEach(function () { var f = slideFree(s); if (f.length) put(f[Math.floor(rng() * f.length)], true); });
-    g.eggs = [];
+    var g = s.slide, hot = {};
+    g.eggs.forEach(function (e, i) {
+      var l = g.eggLv && g.eggLv[i] > 0 ? g.eggLv[i] : drawCreature(s, rng);
+      g.board[e] = l; hot[e] = true; ev.push({ type: 'hatch', idx: e, level: l });
+    });
+    g.eggs = []; g.eggLv = [];
+    return hot;
   }
 
   function newSlide(s, rng, opts) {
@@ -333,7 +351,7 @@
       // The middle 3 x 3 (found by a search, see tests): dragging the 1 on square 18 down lands it by the pair on
       // 30 and 31 and they merge; the eggs hatch on 23 and 25, and the second drag, picked by hint(), is a combo.
       [[16, 2], [17, 1], [18, 1], [24, 2], [30, 1], [31, 1]].forEach(function (p) { g.board[p[0]] = p[1]; });
-      g.eggs = [23, 25];
+      g.eggs = [23, 25]; g.eggLv = [1, 1];
     } else {
       var pk = perks(s).pocket;
       if (pk) g.pocket = Math.min(pk, s.maxLevel);
@@ -368,19 +386,20 @@
     return { line: line, k: k };
   }
 
-  // Where a merged group puts its new creature: on a square that moved (the furthest along the drag), else
-  // the square nearest the middle of the group. `hot` holds the squares that just moved or were just made.
+  // Where a merged group puts its new creature: on a square that just moved or was just made (`hot`), the furthest
+  // along the drag; for a group made by hatching (no drag) the hatched square nearest the middle of the group;
+  // with no hot square at all, the square nearest the middle.
   function mergeSpot(group, hot, dd) {
-    var best = -1, bv = 0, i;
-    for (i = 0; i < group.length; i++) {
-      if (!hot[group[i]]) continue;
-      var v = Math.floor(group[i] / SIZE) * dd[0] + group[i] % SIZE * dd[1];
-      if (best < 0 || v > bv) { best = group[i]; bv = v; }
-    }
-    if (best >= 0) return best;
-    var mr = 0, mc = 0;
+    var best = -1, bv = 0, i, mr = 0, mc = 0, drag = dd[0] || dd[1];
     group.forEach(function (c) { mr += Math.floor(c / SIZE); mc += c % SIZE; });
     mr /= group.length; mc /= group.length;
+    for (i = 0; i < group.length; i++) {
+      var c = group[i];
+      if (!hot[c]) continue;
+      var v = drag ? Math.floor(c / SIZE) * dd[0] + c % SIZE * dd[1] : -(Math.pow(Math.floor(c / SIZE) - mr, 2) + Math.pow(c % SIZE - mc, 2));
+      if (best < 0 || v > bv || (v === bv && c < best)) { best = c; bv = v; }
+    }
+    if (best >= 0) return best;
     group.forEach(function (c) {
       var d2 = Math.pow(Math.floor(c / SIZE) - mr, 2) + Math.pow(c % SIZE - mc, 2);
       if (best < 0 || d2 < bv) { best = c; bv = d2; }
@@ -424,14 +443,21 @@
     if (p === 'mutation') return anyCreature(g, LEVELS);
     return slideFree(s).length > 0;
   }
-  // After a slide or a placement: merges (and their combos), a mutation for a big combo, hatching, new eggs, the end.
-  function afterMove(s, rng, ev, hot, dir) {
+  // Merges (and their combos), then DNA and a mutation for a big combo.
+  function settle(s, rng, ev, hot, dir) {
     var g = s.slide, chain = slideMerges(s, ev, hot, DIRS[dir] || [0, 0]);
     chainDna(s, g, chain, ev);
     if (g.pocket === null && (chain >= 3 || (chain === 2 && perks(s).mutation && rng() * 1000 < MUTATION_COMBO2 * perks(s).mutation))) {
       g.pocket = 'mutation'; ev.push({ type: 'gift' });
     }
-    hatch(s, rng, ev);
+  }
+  // After a slide or a placement: merges, then the eggs move off taken squares and hatch, then what the hatchlings
+  // make merges too (a group made by hatching puts its creature on the hatched square nearest its middle), new eggs, the end.
+  function afterMove(s, rng, ev, hot, dir) {
+    var g = s.slide;
+    settle(s, rng, ev, hot, dir);
+    moveEggs(s, rng, ev);
+    settle(s, rng, ev, hatch(s, rng, ev), '');
     planEggs(s, rng, ev);
     if (!anySlide(s) && !slideUsable(s, g.pocket)) endGame(s, g, ev);
   }
@@ -484,7 +510,8 @@
       for (var d in DIRS) {
         if (!slideLine(s, i, d).k) continue;
         var copy = JSON.parse(JSON.stringify(s)), r = slide(copy, i, d, function () { return 0.99; });
-        var chain = r.events.reduce(function (m, e) { return e.type === 'merge' ? Math.max(m, e.chain) : m; }, 0);
+        var chain = 0;   // only the combo the drag itself makes: what the eggs will do is not for the player to plan
+        for (var k = 0; k < r.events.length && r.events[k].type !== 'eggmove' && r.events[k].type !== 'hatch'; k++) if (r.events[k].type === 'merge') chain = Math.max(chain, r.events[k].chain);
         if (!best || chain > best.chain) best = { idx: i, dir: d, chain: chain };
       }
     }
@@ -570,6 +597,8 @@
       if (!Array.isArray(d.eggs) || d.eggs.length > EGGS_MORE) return null;
       for (i = 0; i < d.eggs.length; i++) if (!int(d.eggs[i], 0, CELLS - 1) || !open[d.eggs[i]] || d.board[d.eggs[i]] || d.eggs.indexOf(d.eggs[i]) !== i) return null;
       g.eggs = d.eggs.slice();
+      var lv = Array.isArray(d.eggLv) && d.eggLv.length === d.eggs.length && d.eggLv.every(function (l) { return int(l, 1, LEVELS); });
+      g.eggLv = lv ? d.eggLv.slice() : d.eggs.map(function () { return 1; });   // an older save did not know yet
     } else {
       if (!isPiece(d.next)) return null;
       g.next = d.next;

@@ -141,8 +141,17 @@ class T(unittest.TestCase):
         """Reload with a chosen Slide game running (square: level), no eggs, lesson done."""
         b = [0] * 49
         for k, v in board.items(): b[k] = v
-        self.put(mode="slide", tutorialDone=True, dropIntroDone=True, slide__board=b, slide__eggs=[], slide__over=False, slide__pocket=None, **mods)
+        d = dict(mode="slide", tutorialDone=True, dropIntroDone=True, slide__board=b, slide__eggs=[], slide__eggLv=[], slide__over=False, slide__pocket=None)
+        d.update(mods)
+        self.put(**d)
         self.start_slide()
+    def map_ready(self, level="close"):
+        """Wait until the map is displayed and its zoom has settled (the zoom-in on entering takes about a second)."""
+        self.wait(lambda: D.find_element(By.ID, "map").is_displayed())
+        self.wait(lambda: D.find_element(By.ID, "mapInner").get_attribute("data-zoom") == level)
+    def on_screen(self, el, slack=0):
+        r = D.execute_script("const r = arguments[0].getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, innerWidth, innerHeight]", el)
+        return r[0] >= -slack and r[1] >= -slack and r[2] <= r[4] + slack and r[3] <= r[5] + slack
     def free_cells(self):
         return [c for c in D.find_elements(By.CSS_SELECTOR, "#grid .cell.free")]
 
@@ -233,7 +242,7 @@ class T(unittest.TestCase):
         self.start_drop()
         self.put(res__dna=10, res__food=500, maxLevel=5, over=True)
         D.find_element(By.ID, "mMap").click()
-        self.wait(lambda: D.find_element(By.ID, "map").is_displayed())
+        self.map_ready()
         spot = D.find_element(By.CSS_SELECTOR, '.spot[data-id="1"]')
         self.assertTrue(spot.get_attribute("title"))
         self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, ".spot .badge")), 0)    # nothing to collect any more
@@ -260,7 +269,7 @@ class T(unittest.TestCase):
     def test_05b_new_creatures_have_pictures_and_all_35_plots(self):
         self.put(maxLevel=35, over=True)
         D.find_element(By.ID, "mMap").click()
-        self.wait(lambda: D.find_element(By.ID, "map").is_displayed())
+        self.map_ready()
         spots = D.find_elements(By.CSS_SELECTOR, ".spot")
         self.assertEqual(len(spots), 35)
         xs = [float(D.execute_script("return parseFloat(arguments[0].style.left)", sp)) for sp in spots]
@@ -271,6 +280,52 @@ class T(unittest.TestCase):
         self.wait(lambda: self.win())
         self.assertIn("Nebula Isle", D.find_element(By.CSS_SELECTOR, ".win .head").get_attribute("textContent"))
         self.shot("09b-habitat-35")
+
+    def map_zoom_checks(self, shot):
+        self.put(maxLevel=35, over=True)
+        D.find_element(By.ID, "mMap").click()
+        self.wait(lambda: D.find_element(By.ID, "map").is_displayed())
+        self.assertEqual(D.find_element(By.ID, "mapInner").get_attribute("data-zoom") in ("overview", "moving", "close"), True)
+        self.map_ready()                                                       # it zooms in by itself
+        vw = D.execute_script("return innerWidth")
+        self.assertGreater(D.find_element(By.ID, "mapInner").rect["width"], vw * 1.4)
+        self.assertTrue(self.on_screen(D.find_element(By.CSS_SELECTOR, '.spot[data-id="35"]')))   # nothing grown: the newest creature
+        self.shot(shot + "-map-close")
+        # close view: no two habitat pictures overlap
+        rects = D.execute_script("return [...document.querySelectorAll('.spot img.hab')].map(i => { const r = i.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })")
+        self.assertEqual(len(rects), 35)
+        for i in range(35):
+            for j in range(i + 1, 35):
+                a, b = rects[i], rects[j]
+                self.assertFalse(a[0] < b[2] - 0.5 and b[0] < a[2] - 0.5 and a[1] < b[3] - 0.5 and b[1] < a[3] - 0.5, "habitats %d and %d overlap" % (i + 1, j + 1))
+        # the round button goes to the overview, where all 35 plots fit the width, and back
+        D.find_element(By.ID, "mZoom").click()
+        self.map_ready("overview")
+        self.assertTrue(all(self.on_screen(sp) for sp in D.find_elements(By.CSS_SELECTOR, ".spot")))
+        self.shot(shot + "-map-overview")
+        # a tap on a plot zooms into it
+        D.find_element(By.CSS_SELECTOR, '.spot[data-id="12"]').click()
+        self.map_ready("close")
+        sp = D.find_element(By.CSS_SELECTOR, '.spot[data-id="12"]')
+        self.assertTrue(self.on_screen(sp))
+        r = sp.rect; self.assertAlmostEqual(r["x"] + r["width"] / 2, D.execute_script("return innerWidth") / 2, delta=8)
+        self.assertEqual(len(self.win()), 0)                                    # the tap only zoomed, it did not open the habitat
+        sp.click(); self.wait(lambda: self.win()); self.close_wins()            # in the close view it opens the habitat
+        D.find_element(By.ID, "mZoom").click(); self.map_ready("overview")
+        D.find_element(By.ID, "mZoom").click(); self.map_ready("close")
+
+    def test_05c_map_zoom_phone(self):
+        self.map_zoom_checks("09c")
+
+    def test_05d_map_zoom_wide(self):
+        size(*WIDE)
+        self.map_zoom_checks("09d")
+
+    def test_05e_map_opens_on_the_newest_habitat_to_grow(self):
+        self.put(maxLevel=6, over=True, hab__1={"s": "grown"}, hab__2={"s": "grown"})
+        D.find_element(By.ID, "mMap").click(); self.map_ready()
+        self.assertTrue(self.on_screen(D.find_element(By.CSS_SELECTOR, '.spot[data-id="6"]')))
+        self.assertFalse(self.on_screen(D.find_element(By.CSS_SELECTOR, '.spot[data-id="1"]')))
 
     def test_06_shop_and_pocket(self):
         self.start_drop()
@@ -381,10 +436,33 @@ class T(unittest.TestCase):
         g = D.find_element(By.ID, "grid").rect
         self.assertGreater(g["height"], 500); self.assertLessEqual(g["y"] + g["height"], 700)
         self.assertGreater(D.find_element(By.ID, "pocketSlot").rect["x"], g["x"] + g["width"])   # dock sits beside the board
-        D.find_element(By.ID, "bMap").click(); self.wait(lambda: D.find_element(By.ID, "map").is_displayed())
+        D.find_element(By.ID, "bMap").click(); self.map_ready()
         self.shot("15-map-wide")
         D.find_element(By.ID, "mMenu").click(); D.find_element(By.ID, "mSet").click(); self.wait(lambda: self.win())
         self.shot("16-settings-wide")
+
+    def test_10a_open_squares_look_empty_in_every_era_and_size(self):
+        """Free squares have the light dashed dish, closed ones the padlock and no dish; screenshots with SHOTS."""
+        habs = {9: 0, 25: 16, 44: 35}
+        for k, (lvl, open_n) in enumerate([(1, 9), (6, 25), (12, 44), (17, 9), (23, 25), (29, 44), (33, 25)]):
+            for view in (PHONE, WIDE):
+                size(*view)
+                n = habs[open_n]
+                D.execute_script(BLOCK + "localStorage.clear()"); D.get(BASE + "?seed=5")   # no habitats left over from the last round
+                self.wait(lambda: D.find_element(By.ID, "mPlay").is_displayed())
+                board = {24: lvl, 17: max(1, lvl - 1)}
+                self.slide_game(board, maxLevel=max(lvl, n), slide__eggs=[16, 31], slide__eggLv=[2, 3],
+                                **{"hab__%d" % i: {"s": "grown"} for i in range(1, n + 1)})
+                self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid .cell:not(.locked)")), min(49, 9 + n + max(0, min(5, max(lvl, n) - 30))))   # a grown habitat opens a square, and so do creatures 31 to 35
+                free = D.find_elements(By.CSS_SELECTOR, "#grid .cell.free")
+                self.assertTrue(len(free) > 4, "%d free at era %d, %d open, %s" % (len(free), lvl, open_n, self.save()["slide"]))
+                dish = lambda c: D.execute_script("return getComputedStyle(arguments[0], '::after').content", c)
+                self.assertTrue(all(dish(c) != "none" for c in free))
+                locked = D.find_elements(By.CSS_SELECTOR, "#grid .cell.locked")
+                if locked: self.assertTrue(all(dish(c) == "none" for c in locked[:5]))
+                self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid .cell.free img.egg")), 2)   # a preview square still reads as free
+                self.shot("17-open-squares-era%d-%d-%s" % (lvl, len(D.find_elements(By.CSS_SELECTOR, '#grid .cell:not(.locked)')), "wide" if view == WIDE else "phone"))
+        size(*PHONE)
 
     def test_10b_slide_board_on_the_phone(self):
         self.start_slide()
@@ -409,6 +487,29 @@ class T(unittest.TestCase):
         self.assertEqual(sum(1 for v in s["board"] if v), 1)   # just the 2 (this game had no eggs)
         self.drain(lambda: not self.win())
         self.close_wins()
+
+    def test_12a_eggs_preview_the_creature_and_hatchlings_merge(self):
+        self.slide_game({17: 1, 30: 2}, slide__eggs=[16, 18], slide__eggLv=[1, 4])
+        self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid .cell.free img.egg")), 2)
+        e = D.find_element(By.CSS_SELECTOR, '#grid .cell[data-idx="18"] img.egg')
+        self.assertIn("creatures/04", e.get_attribute("src"))
+        self.assertLess(float(e.value_of_css_property("opacity")), 0.6)         # see-through and grey, not a real piece
+        self.assertEqual(len(D.find_elements(By.CSS_SELECTOR, "#grid img.pc")), 2)
+        self.shot("11-eggs-preview")
+        self.drag(30, 90, 0)                                                    # 30 slides right to 32: nothing merges
+        self.wait(lambda: self.save()["slide"]["board"][18] == 4)
+        s = self.save()["slide"]
+        self.assertEqual(s["board"][16], 1)                                      # the eggs hatched into what they showed
+        self.drain(lambda: not self.win())
+
+    def test_12a2_hatching_that_makes_three_merges_at_once(self):
+        self.slide_game({16: 1, 17: 1, 30: 2}, slide__eggs=[18], slide__eggLv=[1])
+        self.drag(30, 90, 0)                                                    # a slide that does not touch the pair
+        self.wait(lambda: self.save()["slide"]["board"][18] == 2)
+        s = self.save()["slide"]
+        self.assertEqual((s["board"][16], s["board"][17]), (0, 0))              # the hatchling joined the pair straight away
+        self.assertEqual(s["score"], 30)
+        self.drain(lambda: not self.win())
 
     def test_12b_short_or_blocked_drags_do_nothing(self):
         self.slide_game({25: 1, 24: 2})

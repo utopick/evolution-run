@@ -6,7 +6,7 @@ Evolution Run is a merge game about the history of life. Cute, glossy slime crea
 
 There are two ways to play, and the Play button asks which one you want. Slide is the main one and the first card. Drop is the original game and the second.
 
-In Slide you press a creature and drag it up, down, left or right. It slides as far as it can, and the creatures lined up right in front of it slide along with it, until the one in front reaches the edge of the open squares, a closed square or another creature. When three or more of the same creature touch side by side after a slide, they join into the next creature in the story, and if that new creature now touches two more of its own kind, they join again, which is called a combo. Small eggs on the board show where new creatures will hatch after your next move. The pocket, the pink shell beside the board, keeps one piece, and you drag it onto the board: a creature onto an empty square, a meteor onto a creature to clear it, or a mutation onto a creature to turn it into the next one. A combo of three or more merges in one move puts a mutation in an empty pocket. A Slide game ends when every open square is full and nothing can slide.
+In Slide you press a creature and drag it up, down, left or right. It slides as far as it can, and the creatures lined up right in front of it slide along with it, until the one in front reaches the edge of the open squares, a closed square or another creature. When three or more of the same creature touch side by side after a slide, they join into the next creature in the story, and if that new creature now touches two more of its own kind, they join again, which is called a combo. Faint grey pictures on empty squares show which creatures will hatch there after your next move, and if those hatchlings make three of a kind they join at once too. An empty open square has a light dashed edge, and a closed one has a padlock. The pocket, the pink shell beside the board, keeps one piece, and you drag it onto the board: a creature onto an empty square, a meteor onto a creature to clear it, or a mutation onto a creature to turn it into the next one. A combo of three or more merges in one move puts a mutation in an empty pocket. A Slide game ends when every open square is full and nothing can slide.
 
 In Drop the creature in the Next spot goes onto any empty open square you tap, and three or more that touch join in the same way. Tap the pocket to put the Next piece aside or to swap it. Sometimes a meteor or a mutation turns up as the Next piece. A Drop game ends when there is no free open square left.
 
@@ -37,6 +37,10 @@ The screens are tested in a real headless Chrome with Selenium. The test plays t
     python3 tests/e2e.py
 
 Set `SHOTS=some/folder` to keep a screenshot of each screen at phone size and at 1400 by 700. Adding `?seed=5` to the address makes the pieces come in the same order every time, which is what the tests do.
+
+## The map
+
+The map has two zoom levels. When you open it you see the whole path for a moment, and then it zooms in by itself to the habitat that matters most, which is the newest one you can still grow, or one that is growing, or the last one you grew. In the close view you drag sideways (or use the mouse wheel) to look along the path. The round magnifier button, a pinch on a phone, or ctrl and the wheel on a computer switch between the close view and the overview, and a tap on a plot in the overview zooms into it. The zoom level is not saved, so every visit to the map starts with the zoom-in.
 
 ## Rebuilding the art
 

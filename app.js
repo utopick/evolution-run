@@ -201,7 +201,7 @@
     $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === name); });
     if (name === 'board') { renderBoard(); setBg(bestOn()); Snd.music('music-board'); noticeOpening(); }
     else Snd.music('music-map');
-    if (name === 'map') { buildClouds(); updateMap(); centerMap(); }
+    if (name === 'map') { buildClouds(); updateMap(); enterMap(); }
     if (name === 'menu') setMenuBg();
     updateRes();
   }
@@ -258,9 +258,10 @@
       var open = C.isOpen(S, i, S.mode), v = board[i], img = $('img.pc', cell), egg = $('.egg', cell);
       cell.classList.toggle('locked', !open);
       cell.classList.toggle('free', open && !v);
-      var wantEgg = slideMode && !anim.noEggs && !v && g.eggs.indexOf(i) >= 0;
-      if (wantEgg && !egg) cell.append(h('span', { class: 'egg' }));
-      if (!wantEgg && egg) egg.remove();
+      var eggs = anim.eggs || (anim.noEggs || !slideMode ? [] : g.eggs.map(function (e, k) { return { idx: e, level: g.eggLv[k] }; }));
+      var want = 0; eggs.forEach(function (e) { if (e.idx === i && !v && open) want = e.level; });   // never on a closed square
+      if (egg && Number(egg.dataset.l) !== want) { egg.remove(); egg = null; }
+      if (want && !egg) { egg = pieceImg(want, 'egg'); egg.dataset.l = want; cell.append(egg); }
       if (!v) { if (img) img.remove(); return; }
       var arr = anim.arrive && anim.arrive[i];
       if (!img || Number(img.dataset.l) !== v || arr) {
@@ -473,11 +474,100 @@
       }
     }
   }
-  function centerMap() {
-    var sc = $('#mapScroll'), inner = $('#mapInner');
-    var p = POS[Math.min(S.maxLevel, C.LEVELS) - 1];
-    sc.scrollLeft = p[0] / PW * inner.offsetWidth - sc.clientWidth / 2;
+  // Two zoom levels. The map is one wide picture, PW by PH map units, drawn at `s` pixels per unit.
+  // Overview: the whole width fits the screen. Close: a habitat (76 units wide, less than the 79 between
+  // the two closest plots) is about 110 to 150 pixels wide, so no habitat touches its neighbours.
+  // Everything on the map is placed in percent of the picture, so it follows `s` by itself.
+  var PATH_Y = 680, HAB_W = 76, mapView = { level: 'overview', s: 0, cx: PW / 2, tok: 0 };
+  var mapSc = $('#mapScroll'), mapIn = $('#mapInner');
+  var reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  function levelScale(level) {
+    var vw = mapSc.clientWidth, over = vw / PW;
+    return level === 'overview' ? over : Math.max(over * 1.5, Math.min(150, Math.max(110, vw * 0.3)) / HAB_W);
   }
+  function setView(s, cx) {
+    var vw = mapSc.clientWidth, vh = mapSc.clientHeight, H = PH * s;
+    mapView.s = s; mapView.cx = cx;
+    mapIn.style.width = PW * s + 'px'; mapIn.style.height = H + 'px';
+    mapIn.style.marginTop = Math.max(0, (vh - H) / 2) + 'px';
+    mapIn.style.setProperty('--bs', Math.max(0.4, Math.min(1, s / levelScale('close') * 1.6)));
+    mapSc.scrollLeft = cx * s - vw / 2;
+    mapSc.scrollTop = H > vh ? PATH_Y * s - vh / 2 : 0;
+  }
+  function mapTarget() { // the newest habitat that can be grown, else one that is growing, else the last one grown
+    var id, g = 0;
+    for (id = S.maxLevel; id >= 1; id--) if (!S.hab[id]) return id;
+    for (id = S.maxLevel; id >= 1; id--) if (S.hab[id] && S.hab[id].s === 'growing') return id;
+    for (id = 1; id <= S.maxLevel; id++) if (S.hab[id]) g = id;
+    return g || 1;
+  }
+  function zoomBtn(level) {
+    var b = $('#mZoom');
+    b.dataset.i18nTitle = level === 'close' ? 'map.zoomOut' : 'map.zoomIn';
+    b.title = T(b.dataset.i18nTitle);
+    $('#mZoomPlus').style.display = level === 'close' ? 'none' : '';
+  }
+  // Move to a level, keeping `cx` (a map x) in the middle. instant skips the animation (reduced motion, resize).
+  function zoomTo(level, cx, instant) {
+    var tok = ++mapView.tok, s0 = mapView.s, c0 = mapView.cx, s1 = levelScale(level), t0 = null, DUR = 900;
+    mapView.level = level; zoomBtn(level);
+    function end() { setView(s1, cx); mapIn.dataset.zoom = level; }
+    if (instant || reduceMotion.matches || !s0) { end(); return; }
+    mapIn.dataset.zoom = 'moving';
+    requestAnimationFrame(function frame(t) {
+      if (tok !== mapView.tok || screen !== 'map') return;
+      if (t0 === null) t0 = t;
+      var k = Math.min(1, (t - t0) / DUR), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      if (k >= 1) { end(); return; }
+      setView(s0 * Math.pow(s1 / s0, e), c0 + (cx - c0) * e);
+      requestAnimationFrame(frame);
+    });
+  }
+  function enterMap() { // show the whole map for a moment, then zoom into the most relevant plot
+    var cx = POS[mapTarget() - 1][0], tok;
+    mapView.s = 0; zoomTo('overview', PW / 2, true);
+    tok = mapView.tok;
+    if (reduceMotion.matches) { zoomTo('close', cx, true); return; }
+    setTimeout(function () { if (tok === mapView.tok && screen === 'map') zoomTo('close', cx); }, 400);
+  }
+  function toggleZoom() {
+    if (mapIn.dataset.zoom === 'moving') return;
+    if (mapView.level === 'close') zoomTo('overview', PW / 2);
+    else zoomTo('close', POS[mapTarget() - 1][0]);
+  }
+  $('#mZoom').addEventListener('click', toggleZoom);
+  // In the overview the plots are tiny, so a tap goes to the nearest plot (within 24 px) and zooms into it.
+  mapSc.addEventListener('click', function (e) {
+    if (mapView.level !== 'overview' || mapIn.dataset.zoom === 'moving') return;
+    var best = 0, bd = 24;
+    for (var id = 1; id <= S.maxLevel; id++) {
+      var r = spotEls[id].getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
+      if (d < bd) { bd = d; best = id; }
+    }
+    e.stopPropagation(); e.preventDefault();
+    if (best) zoomTo('close', POS[best - 1][0]);
+  }, true);
+  // ctrl + wheel (and the trackpad pinch, which sends it) and a two-finger pinch pick the nearer level; a plain wheel pans
+  mapSc.addEventListener('wheel', function (e) {
+    if (mapIn.dataset.zoom === 'moving') { e.preventDefault(); return; }
+    if (e.ctrlKey) {
+      e.preventDefault();
+      var want = e.deltaY < 0 ? 'close' : 'overview';
+      if (want !== mapView.level) zoomTo(want, want === 'close' ? (e.clientX + mapSc.scrollLeft) / mapView.s : PW / 2);
+    } else if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) mapSc.scrollLeft += e.deltaY;
+  }, { passive: false });
+  var pinch0 = 0, pinchNow = 0;
+  function touchGap(e) { return Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }
+  mapSc.addEventListener('touchstart', function (e) { if (e.touches.length === 2) pinch0 = pinchNow = touchGap(e); });
+  mapSc.addEventListener('touchmove', function (e) { if (pinch0 && e.touches.length === 2) pinchNow = touchGap(e); });
+  mapSc.addEventListener('touchend', function (e) {
+    if (!pinch0 || e.touches.length > 1 || mapIn.dataset.zoom === 'moving') return;
+    var r = pinchNow / pinch0; pinch0 = 0;
+    if ((r > 1.25 && mapView.level === 'overview') || (r < 0.8 && mapView.level === 'close')) toggleZoom();
+  });
+  addEventListener('resize', function () {
+    if (screen === 'map' && mapView.s) zoomTo(mapView.level, mapView.level === 'close' ? (mapSc.scrollLeft + mapSc.clientWidth / 2) / mapView.s : PW / 2, true);
+  });
   function updateMap() {
     var t = now();
     for (var id = 1; id <= C.LEVELS; id++) {
@@ -774,12 +864,14 @@
   $('#pocketSlot').addEventListener('pointerup', pocketDrop);
   $('#pocketSlot').addEventListener('pointercancel', pocketDrop);
 
-  // Show a Slide move: the creatures slide (springy), then the merges, then the eggs hatch. The rules have
-  // already run; this only replays them in three pictures, so a reload in the middle loses nothing.
+  // Show a Slide move in steps: the creatures slide (springy), the merges, the eggs that had to move show where
+  // they are now, they hatch, and what the hatchlings make merges. The rules have already run; this only replays
+  // the events on a copy of the board, so a reload in the middle loses nothing.
   function handleSlide(events, before) {
-    var tok = ++animTok, g = S.slide, A = before.slice(), arrive = {}, merges = [], eras = [], hatches = {}, over = null, moved = false, born, combo = false;
-    var fxr = $('#fx').getBoundingClientRect();
+    var tok = ++animTok, A = before.slice(), arrive = {}, eras = [], over = null, moved = false, born, combo = false;
+    var fxr = $('#fx').getBoundingClientRect(), steps = [], cur = null;
     busy = true;
+    function step(kind) { if (!cur || cur.kind !== kind) steps.push(cur = { kind: kind, merges: [], hatch: {}, eggs: [] }); return cur; }
     events.forEach(function (e) {
       if (e.type === 'move') {
         A[e.to] = A[e.from]; A[e.from] = 0; moved = true;
@@ -789,41 +881,53 @@
       else if (e.type === 'place') { A[e.idx] = e.level; born = e.idx; Snd.sfx('sfx-place'); }
       else if (e.type === 'meteor') { A[e.idx] = 0; Snd.sfx('sfx-meteor'); burst(e.idx); }
       else if (e.type === 'mutation') { A[e.idx]++; Snd.sfx('sfx-mutation'); burst(e.idx); }
-      else if (e.type === 'merge') merges.push(e);
+      else if (e.type === 'merge') { step('merge').merges.push(e); }
+      else if (e.type === 'eggmove') { step('hatch').eggs.push({ idx: e.to, level: e.level }); }
+      else if (e.type === 'hatch') { step('hatch').hatch[e.idx] = e.level; }
       else if (e.type === 'combo') combo = true;
-      else if (e.type === 'hatch') hatches[e.idx] = true;
       else if (e.type === 'era') eras.push(e);
       else if (e.type === 'over') over = e;
       else if (e.type === 'dna') setTimeout(function () { toast(T('game.dna', { n: e.n }), true); }, 500);
       else if (e.type === 'gift') setTimeout(function () { toast(T('game.gift'), true); }, 900);
     });
     if (moved) Snd.sfx('sfx-slide');
-    var pre = g.board.slice();
-    for (var k in hatches) pre[k] = 0;
-    renderBoard({ board: A, arrive: arrive, born: born, noEggs: true });
-    var t1 = moved ? 360 : 90, t2 = t1;
-    if (merges.length) {
-      t2 = t1 + 420 + merges.length * 340;
-      setTimeout(function () {
-        if (tok !== animTok) return;
-        var grew = mergeFx(merges);
-        renderBoard({ board: pre, grew: grew, noEggs: true });
-      }, t1);
-    }
+    var B = A.slice(), t = moved ? 360 : 90, hadMerge = false;
+    renderBoard({ board: B, arrive: arrive, born: born, noEggs: true });
+    steps.forEach(function (st) {
+      var at = t;
+      if (st.kind === 'merge') {
+        hadMerge = true;
+        st.merges.forEach(function (m) { m.cells.forEach(function (c) { B[c] = 0; }); if (m.to) B[m.idx] = m.to; });
+        var snap = B.slice();
+        setTimeout(function () { if (tok !== animTok) return; renderBoard({ board: snap, grew: mergeFx(st.merges), noEggs: true }); }, at);
+        t += 420 + st.merges.length * 340;
+      } else {
+        // moved eggs are shown on their new squares for a beat, then everything hatches
+        var pre = B.slice(), hatchAt = at;
+        if (st.eggs.length) {
+          var shown = st.eggs.concat(Object.keys(st.hatch).filter(function (k) { return !st.eggs.some(function (e) { return e.idx === Number(k); }); }).map(function (k) { return { idx: Number(k), level: st.hatch[k] }; }));
+          setTimeout(function () { if (tok !== animTok) return; renderBoard({ board: pre, eggs: shown }); }, at);
+          hatchAt += 380; t += 380;
+        }
+        for (var k in st.hatch) B[k] = st.hatch[k];
+        var snap2 = B.slice(), hs = {};
+        for (var k2 in st.hatch) hs[k2] = true;
+        setTimeout(function () { if (tok !== animTok) return; Snd.sfx('sfx-place'); renderBoard({ board: snap2, hatch: hs, noEggs: true }); }, hatchAt);
+        t += 450;
+      }
+    });
     setTimeout(function () {
       if (tok !== animTok) return;
-      var n = Object.keys(hatches).length;
-      if (n) Snd.sfx('sfx-place');
-      renderBoard({ hatch: hatches });
+      renderBoard();
       setBg(bestOn()); noticeOpening(); save();
       busy = false;
       if (moved) tutEvent('move');
       if (born !== undefined || events.some(function (e) { return e.type === 'meteor' || e.type === 'mutation'; })) tutEvent('move');
-      if (merges.length) tutEvent('merge');
+      if (hadMerge) tutEvent('merge');
       if (combo) tutEvent('combo');
       eras.forEach(function (e) { enqueue(function (done) { eraWin(e, done); }); });
       if (over) { if (tut.on) tutEnd(); setTimeout(function () { enqueue(function (done) { resultsWin(over.last, done); }); }, 400); }
-    }, t2);
+    }, t);
     save();
   }
 

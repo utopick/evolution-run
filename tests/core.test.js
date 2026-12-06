@@ -367,7 +367,7 @@ test('saving and loading round-trips', () => {
   s.hab[1] = { s: 'grown' };
   s.hab[2] = { s: 'growing', start: T0, end: T0 + 5000 };
   s.board[17] = 2; s.mode = 'drop'; s.dropIntroDone = true;
-  s.slide.board[24] = 3; s.slide.eggs = [16, 25]; s.slide.pocket = 'mutation'; s.slide.score = 7; s.slide.best = 20; s.slide.over = false;
+  s.slide.board[24] = 3; s.slide.eggs = [16, 25]; s.slide.eggLv = [2, 5]; s.slide.pocket = 'mutation'; s.slide.score = 7; s.slide.best = 20; s.slide.over = false;
   s.last = { score: 5, best: 9, newBest: false, food: 1, knowledge: 2, dna: 1 };
   const t = C.load(C.serialize(s), T0 + 1);
   assert.deepEqual(t, s);
@@ -586,12 +586,13 @@ test('Slide: eggs do not block a slide; an egg that got covered hatches on anoth
   const r = C.slide(s, 23, 'right', () => 0);
   assert.equal(sb(s)[25], 1);                                        // it passed over the egg
   const h = r.events.filter(e => e.type === 'hatch');
-  assert.equal(h.length, 1); assert.ok(h[0].idx !== 24 || !h[0].moved);
+  assert.equal(h.length, 1); assert.equal(h[0].idx, 24);              // the egg was passed over, so it hatches where it was
   const t = slideGame({ 18: 1 }, (x) => { x.slide.eggs = [32]; });
   const q = C.slide(t, 18, 'down', () => 0);
   assert.equal(sb(t)[32], 1);                                        // it stopped on the egg's square
-  const hh = q.events.find(e => e.type === 'hatch');
-  assert.ok(hh.moved && hh.idx !== 32 && C.isOpen(t, hh.idx, 'slide') && sb(t)[hh.idx] === 1);
+  const mv = q.events.find(e => e.type === 'eggmove'), hh = q.events.find(e => e.type === 'hatch');
+  assert.ok(mv.from === 32 && mv.to !== 32 && C.isOpen(t, mv.to, 'slide') && hh.idx === mv.to && sb(t)[hh.idx] >= 1);
+  assert.ok(q.events.indexOf(mv) < q.events.indexOf(hh));            // it moves first, then hatches there
   assert.equal(sb(t).filter(Boolean).length, 2);
 });
 
@@ -611,13 +612,79 @@ test('Slide: eggs hatch where they were shown, then a new set is planned (two, o
   assert.equal(f.slide.eggs.length, 0);
 });
 
-test('Slide: hatching never merges by itself, the next move does', () => {
-  const s = slideGame({ 16: 1, 17: 1, 30: 2 }, (x) => { x.slide.eggs = [18]; });
+test('Slide: a group made by hatching merges at once, on the hatched square nearest its middle, in the right order', () => {
+  const s = slideGame({ 16: 1, 17: 1, 30: 2 }, (x) => { x.slide.eggs = [18]; x.slide.eggLv = [1]; });
   const r = C.slide(s, 30, 'right', () => 0);
-  assert.equal(r.events.filter(e => e.type === 'merge').length, 0);
-  assert.deepEqual([sb(s)[16], sb(s)[17], sb(s)[18]], [1, 1, 1]);
-  const q = C.slide(s, 32, 'left', () => 0);
-  assert.equal(q.events.filter(e => e.type === 'merge').length, 1);
+  const types = r.events.map(e => e.type);
+  assert.ok(types.indexOf('move') < types.indexOf('hatch') && types.indexOf('hatch') < types.indexOf('merge'));
+  const m = r.events.find(e => e.type === 'merge');
+  assert.equal(m.idx, 18); assert.equal(m.to, 2); assert.equal(m.n, 3);
+  assert.deepEqual([sb(s)[16], sb(s)[17], sb(s)[18]], [0, 0, 2]);
+  assert.equal(s.slide.score, 5 * 1 * 6 * 1 + 0);                    // (3 + 2) x 1 x 6
+  // two hatchlings joining a creature between them: the hatched square nearest the middle gets the result
+  const t = slideGame({ 24: 1, 17: 5 }, (x) => { x.slide.eggs = [23, 25]; x.slide.eggLv = [1, 1]; x.slide.pocket = 'meteor'; });
+  const w = C.slidePlace(t, 17, () => 0);
+  assert.deepEqual(w.events.filter(e => e.type === 'merge').map(e => e.idx), [23]);   // 23, 24, 25 join on the hatched square nearest their middle (a tie goes to the first)
+  // a hatch merge can chain into a combo, and gives DNA like any other
+  const u = slideGame({ 16: 1, 17: 1, 24: 2, 25: 2, 31: 5 }, (x) => { x.slide.eggs = [18]; x.slide.eggLv = [1]; x.slide.pocket = 'meteor'; });
+  const q = C.slidePlace(u, 31, () => 0);
+  assert.equal(q.events.filter(e => e.type === 'merge').map(e => e.chain).join(), '1,2');
+  assert.equal(sb(u)[18], 3); assert.equal(s.slide.over, false);
+});
+
+test('Slide: pocket placement merges too, then the eggs hatch and merge', () => {
+  const s = slideGame({ 16: 1, 17: 1, 24: 2, 31: 2 }, (x) => { x.slide.eggs = [30]; x.slide.eggLv = [2]; x.slide.pocket = 1; });
+  const r = C.slidePlace(s, 18, () => 0);
+  const kinds = r.events.map(e => e.type + (e.chain || ''));
+  assert.deepEqual(kinds.filter(k => /^(place|merge|hatch)/.test(k)).slice(0, 3), ['place', 'merge1', 'hatch']);
+  assert.ok(r.events.filter(e => e.type === 'merge').length >= 1);
+});
+
+const mulberry = (seed) => () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+test('Slide: the owner\'s board, four 1s touching after a hatch, merges at once', () => {
+  // the middle square and the bottom row of the 3 x 3; two of the four 1s come from eggs
+  const s = slideGame({ 16: 3, 24: 1, 31: 1, 23: 2 }, (x) => { x.slide.eggs = [30, 32]; x.slide.eggLv = [1, 1]; });
+  const r = C.slide(s, 16, 'right', () => 0);
+  const m = r.events.find(e => e.type === 'merge');
+  assert.equal(m.n, 4); assert.equal(m.to, 2); assert.equal(m.idx, 30);
+  assert.deepEqual([24, 31, 32].map(i => sb(s)[i]), [0, 0, 0]);
+});
+
+test('Slide: eggs only ever use squares that are open under Slide\'s rule, whatever the best creature is', () => {
+  for (const maxLevel of [1, 7, 20, 35]) for (const habs of [0, 3, 16]) {
+    const s = C.defaults(); s.maxLevel = Math.max(maxLevel, habs);
+    for (let i = 1; i <= habs; i++) s.hab[i] = { s: 'grown' };
+    C.newSlide(s, mulberry(maxLevel * 7 + habs));
+    const ok = () => s.slide.eggs.every((e, k) => C.isOpen(s, e, 'slide') && !s.slide.board[e] && s.slide.eggLv[k] >= 1) &&
+      s.slide.board.every((v, k) => !v || C.isOpen(s, k, 'slide'));
+    assert.ok(ok(), 'new game');
+    const rng = mulberry(5 + habs);
+    for (let m = 0; m < 80 && !s.slide.over; m++) {
+      const cells = []; s.slide.board.forEach((v, i) => { if (v) for (const d of Object.keys(C.DIRS)) cells.push([i, d]); });
+      const [i, d] = cells[Math.floor(rng() * cells.length)] || [0, 'up'];
+      if (!C.slide(s, i, d, rng).ok && s.slide.pocket !== null) C.slidePlace(s, C.OPEN_ORDER[Math.floor(rng() * C.openCount(s, 'slide'))], rng);
+      assert.ok(ok(), 'after move ' + m);
+    }
+  }
+  // an egg displaced by a move moves to an open free square, never a closed one
+  const t = slideGame({ 18: 1 }, (x) => { x.maxLevel = 30; x.slide.eggs = [32]; x.slide.eggLv = [2]; });
+  C.slide(t, 18, 'down', () => 0.99);
+  assert.ok(t.slide.board.every((v, k) => !v || C.isOpen(t, k, 'slide')));
+});
+
+test('Slide: an egg knows what it will be, and that is what hatches', () => {
+  const s = C.defaults(); C.newSlide(s, () => 0.4);
+  assert.equal(s.slide.eggLv.length, s.slide.eggs.length);
+  assert.ok(s.slide.eggLv.every(l => l >= 1 && l <= 35));
+  const lv = s.slide.eggLv.slice(), at = s.slide.eggs.slice();
+  s.slide.board.fill(0);
+  s.slide.board[24] = 1; s.slide.pocket = 'meteor'; C.slidePlace(s, 24, () => 0);
+  at.forEach((e, i) => assert.equal(sb(s)[e], lv[i]));
+  // an older save with no levels for its eggs loads, with level 1 eggs
+  const d = JSON.parse(C.serialize(C.defaults())); d.slide.eggs = [24]; delete d.slide.eggLv;
+  const t = C.load(JSON.stringify(d), 0);
+  assert.deepEqual(t.slide.eggLv, [1]);
+  d.slide.eggLv = [99]; assert.deepEqual(C.load(JSON.stringify(d), 0).slide.eggLv, [1]);
 });
 
 test('Slide: the merged creature goes on the square that moved, the furthest along the drag; else nearest the middle', () => {
