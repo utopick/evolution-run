@@ -28,7 +28,7 @@ PERC = {'shaker', 'conga', 'bongo', 'tambourine', 'claves', 'triangle', 'woodblo
 INST = {
     'flute': (.05, 0, .15), 'clarinet': (-.05, -1, .15), 'marimba': (.3, -8, .5), 'pizz': (-.3, -10, .25),
     'nylon': (-.15, -10, .7), 'upright': (0, -7, .3), 'horn': (-.25, -10, .2), 'trumpet': (.2, -6, .12),
-    'brassstab': (.15, -10, .1), 'strings': (-.1, -8, .5), 'harp': (-.3, -9, 1.0), 'kalimba': (.35, -6, .8),
+    'brassstab': (.15, -10, .1), 'strings': (-.1, -8, .5), 'harp': (-.3, -9, 1.0), 'kalimba': (.35, -6, .8), 'epiano': (-.1, -6, .9),
     'vibes': (.2, -7, 1.2), 'glock': (.3, -10, 1.5), 'bells': (.1, -12, 2.0), 'shaker': (.45, -16, 0),
     'conga': (-.4, -14, 0), 'bongo': (.3, -16, 0), 'claves': (.5, -17, 0), 'woodblock': (-.5, -18, 0),
     'tambourine': (.5, -17, 0), 'triangle': (.55, -16, 0), 'kick': (0, -14, 0),
@@ -135,7 +135,7 @@ class Sampler:
     def __init__(self, folder):
         self.dir = folder
         self.map = json.load(open(os.path.join(folder, 'samples.json'), encoding='utf-8'))
-        self.cache, self.rr, self.used = {}, {}, set()
+        self.cache, self.rr, self.used, self.tune = {}, {}, set(), {}
 
     def wave(self, rel):
         if rel not in self.cache:
@@ -144,11 +144,31 @@ class Sampler:
             self.cache[rel] = np.frombuffer(raw, np.float32).astype(np.float64)
         return self.cache[rel]
 
+    def cents(self, rel, note):
+        """How far a recording is from the note it is filed under, in cents, measured once from its strongest
+        peak within a semitone and a half of that note's pitch. Some recorded tines and bars are 20 to 40 cents
+        off, so every pitched note is corrected by this."""
+        k = (rel, note)
+        if k not in self.tune:
+            x = self.wave(rel)[int(.1 * 44100):int(.6 * 44100)]
+            if len(x) < 4096:
+                self.tune[k] = 0.0
+            else:
+                n = 1 << 18
+                sp = np.abs(np.fft.rfft((x - x.mean()) * np.hanning(len(x)), n))
+                f = np.fft.rfftfreq(n, 1 / 44100)
+                want = 440 * 2 ** ((note - 69) / 12)
+                a, b = np.searchsorted(f, want * 2 ** (-1.5 / 12)), np.searchsorted(f, want * 2 ** (1.5 / 12))
+                self.tune[k] = float(1200 * np.log2(f[a + np.argmax(sp[a:b])] / want)) if b > a else 0.0
+        return self.tune[k]
+
     def note(self, inst, note, vel, seconds, rel):
         info = self.map[inst]
         self.used.add(inst)
         z = pick_zone(info['zones'], note, 1 if vel >= .65 else 0, self.rr)
         src, ratio = self.wave(z[2]), 2 ** ((note - z[0]) / 12) * 44100 / SR
+        if inst not in PERC:
+            ratio *= 2 ** (-self.cents(z[2], z[0]) / 1200)
         if inst in PERC:
             n_out = int(len(src) / ratio)
         else:
@@ -325,14 +345,14 @@ def board():
         e += comp(pr, 'pizz', [1, 3], 62, 3, .5, .5)
         if bridge:
             e += mel('vibes', melody, .6) + arp(pr, 'marimba', 1, [0, 1, 2, 1], 60, 3, .4, 1)
-            e += pad(pr, 'strings', 59, 3, .4, .5) + arp(pr, 'kalimba', .5, [0, 1, 2, 1], 66, 3, .3, .5)
+            e += pad(pr, 'strings', 59, 3, .4, .5) + arp(pr, 'epiano', .5, [0, 1, 2, 1], 60, 3, .3, .9)
             e += perc('shaker', 'x.x.x.x.', bars, .5, .35) + perc('woodblock', '....x...', bars, .5, .4)
         else:
             e += mel('clarinet' if name == 'B' else 'flute', melody, .7)
             e += perc('shaker', 'XoxoXoxo', bars, .5, .45) + perc('claves', '..x...x.', bars, .5, .5)
             e += perc('conga', 'x.o.x.xo', bars, .5, .5) + perc('kick', 'X...x...', bars, .5, .35)
         if name == 'A' and k in (1, 6):
-            e += arp(pr, 'kalimba', .5, [0, 1, 2, 1, 2, 1, 2, 1], 66, 3, .35, .5)
+            e += arp(pr, 'epiano', .5, [0, 1, 2, 1, 2, 1, 2, 1], 60, 3, .35, .9)
             e += mel('glock', 'C7/.5 G6/.5 E7/1', .35, 28)
         if big:
             e += arp(pr, 'marimba', .5, [0, 1, 2, 3, 2, 1, 2, 3], 67, 4, .4, .5)
@@ -341,7 +361,7 @@ def board():
         ev += shift(e, at)
         at += bars * B
     return dict(bpm=110, beats=at, loop=True, events=ev, t60=1.6,
-                levels={'flute': 0, 'clarinet': -1, 'vibes': -3, 'strings': -10, 'kalimba': -8, 'glock': -11})
+                levels={'flute': 0, 'clarinet': -1, 'vibes': -3, 'strings': -10, 'epiano': -7, 'glock': -11})
 
 
 def map_music():
@@ -357,10 +377,10 @@ def map_music():
     for i, m in enumerate(flute):
         ev += mel('flute', m, .5, i * 8)
     for at, m in ((32, 'G5/1 C6/1 E6/2'), (48, 'A5/1 C6/1 F6/2'), (72, 'E6/1 G6/1 C7/2')):
-        ev += mel('kalimba', m, .4, at)
+        ev += mel('epiano', m, .4, at)
     ev += mel('glock', 'E7/4', .3, 16) + mel('glock', 'C7/4', .3, 56) + mel('bells', 'C6/4', .3, 40)
     return dict(bpm=64, beats=96, loop=True, events=ev, t60=3.0, wet=.32,
-                levels={'harp': -5, 'strings': -9, 'vibes': -8, 'kalimba': -5, 'upright': -10, 'glock': -12},
+                levels={'harp': -5, 'strings': -9, 'vibes': -8, 'epiano': -6, 'upright': -10, 'glock': -12},
                 rel={'strings': 1.2, 'flute': .5})
 
 
