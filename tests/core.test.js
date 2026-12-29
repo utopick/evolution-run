@@ -204,7 +204,7 @@ test('next piece draw: only 1s at first, specials need creatures and six placeme
   const seen = new Set();
   for (let i = 0; i < 300; i++) seen.add(C.draw(s, Math.random));
   const lv = [...seen].filter(Number.isInteger);
-  assert.ok(Math.min(...lv) >= 11 && Math.max(...lv) <= 17);
+  assert.ok(Math.min(...lv) >= 3 && Math.max(...lv) <= 18);
 });
 
 test('era board names follow the best creature', () => {
@@ -478,11 +478,11 @@ test('with all 35 habitats grown a random game on 49 squares ends', () => {
 
 test('the draw table slides with the best creature reached', () => {
   assert.deepEqual(C.drawRange(1), [1, 1]);
-  assert.deepEqual(C.drawRange(10), [1, 7]);
-  assert.deepEqual(C.drawRange(20), [11, 17]);
-  assert.deepEqual(C.drawRange(35), [26, 32]);
+  assert.deepEqual(C.drawRange(10), [1, 8]);
+  assert.deepEqual(C.drawRange(20), [3, 18]);
+  assert.deepEqual(C.drawRange(35), [6, 33]);
   const s = C.defaults(); s.maxLevel = 20; s.placed = 0;
-  for (let i = 0; i < 300; i++) { const p = C.draw(s, Math.random); assert.ok(p >= 11 && p <= 17, String(p)); }
+  for (let i = 0; i < 300; i++) { const p = C.draw(s, Math.random); assert.ok(p >= 3 && p <= 18, String(p)); }
 });
 
 // ---------------------------------------------------------------- Slide mode

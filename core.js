@@ -157,20 +157,23 @@
     }
     return drawCreature(s, rng);
   }
+
+  // The next creature: the draw scans down from the top of the table with Human Age's odds, one in
+  // ten g plus one for each creature g, so the floor comes most of the time and each creature
+  // above it is rarer than the one below.
   function drawCreature(s, rng) {
-    var r = drawRange(s.maxLevel), total = 0, w = [], l;
-    for (l = r[0]; l <= r[1]; l++) { w[l] = (r[1] - l + 1) * (r[1] - l + 1); total += w[l]; }
-    var x = rng() * total;
-    for (l = r[0]; l <= r[1]; l++) { x -= w[l]; if (x < 0) return l; }
+    var r = drawRange(s.maxLevel), l;
+    for (l = r[1]; l > r[0]; l--) if (rng() < 1 / (10 * l + 1)) return l;
     return r[0];
   }
 
-  // A sliding window: the top creature on offer stays DRAW_GAP below the best ever reached and the
-  // window is at most seven wide, so as the player moves on the lowest creatures stop coming.
-  var DRAW_GAP = 3;
+  // The table on offer: Human Age's spawn table (TokensSpawnConfig) as a formula. Its min column
+  // rises one step every five ages and its max column runs one below the age, so here the floor
+  // rises one step every five creatures and the top stays two below the best ever reached. As the
+  // player climbs, the floor rises past the lowest creatures and they stop coming.
   function drawRange(best) {
-    var top = Math.max(1, best - DRAW_GAP);
-    return [Math.max(1, top - 6), top];
+    var floor = Math.max(1, Math.floor((best - 1) / 5));
+    return [floor, Math.max(floor, best - 2)];
   }
 
   function newGame(s, rng, opts) {
